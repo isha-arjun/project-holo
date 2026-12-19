@@ -46,3 +46,34 @@ test("round-trips a scene through JSON", () => {
 test("rejects malformed scene data", () => {
   assert.throws(() => deserializeScene('{"objects":"not-an-array"}'), /valid scene/);
 });
+
+test("rejects scenes with missing or invalid material colour", () => {
+  const missing = createObject("Box", "box", 1);
+  delete missing.material;
+  assert.throws(() => deserializeScene(serializeScene([missing])), /valid scene/);
+
+  const invalid = createObject("Box", "box", 1);
+  invalid.material.color = "cyan-ish";
+  assert.throws(() => deserializeScene(serializeScene([invalid])), /valid scene/);
+});
+
+test("rejects duplicate object IDs", () => {
+  const a = createObject("Box", "box", 1);
+  const b = { ...createObject("Sphere", "sphere", 2), id: a.id };
+  assert.throws(() => deserializeScene(serializeScene([a, b])), /valid scene/);
+});
+
+test("rejects zero and negative imported scale values", () => {
+  for (const scale of [[1, 0, 1], [1, -1, 1]]) {
+    const object = createObject("Box", "box", 1);
+    object.transform.scale = scale;
+    assert.throws(() => deserializeScene(serializeScene([object])), /valid scene/);
+  }
+});
+
+test("rejects blank IDs and names", () => {
+  const blankId = { ...createObject("Box", "box", 1), id: "  " };
+  const blankName = { ...createObject("Box", "box", 1), name: "" };
+  assert.throws(() => deserializeScene(serializeScene([blankId])), /valid scene/);
+  assert.throws(() => deserializeScene(serializeScene([blankName])), /valid scene/);
+});

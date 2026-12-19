@@ -4,15 +4,23 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>PROJECT HOLO — Engineering Workbench</title>
+<meta name="description" content="Project Holo is a browser-based 3D engineering workbench: build scenes with components, inspect transforms, save locally, and optionally drag objects with webcam hand tracking.">
+<meta name="theme-color" content="#050b12">
+<meta property="og:type" content="website">
+<meta property="og:title" content="PROJECT HOLO — Engineering Workbench">
+<meta property="og:description" content="A tiny holographic workbench in your browser. Add components, inspect them, save the scene, or grab them with a pinch.">
+<meta property="og:url" content="https://project-holo.vercel.app">
+<meta name="twitter:card" content="summary">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%23050b12'/%3E%3Cpath d='M32 8 54 32 32 56 10 32Z' fill='none' stroke='%2355e6ff' stroke-width='4'/%3E%3Cpath d='M32 20 44 32 32 44 20 32Z' fill='none' stroke='%2355ffd0' stroke-width='3'/%3E%3C/svg%3E">
 <style>
 :root{color-scheme:dark;--bg:#050b12;--panel:rgba(8,22,34,.88);--line:rgba(73,221,255,.25);--cyan:#55e6ff;--mint:#55ffd0;--muted:#82a7b8;--text:#e4f8ff;--amber:#ffca78}
 *{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at 50% 45%,#10283a 0,#07121e 48%,#03070d 100%);color:var(--text);font:13px/1.4 Inter,ui-sans-serif,system-ui,sans-serif;overflow:hidden}
 button,input{font:inherit}button{cursor:pointer;color:var(--cyan);background:rgba(15,52,69,.5);border:1px solid var(--line);padding:8px 10px;border-radius:5px;transition:.18s}button:hover,button.active{background:rgba(44,175,205,.18);border-color:var(--cyan);box-shadow:0 0 14px #40dfff22}button:focus-visible,input:focus-visible{outline:2px solid var(--mint);outline-offset:2px}
 #handVideo{display:none;width:100%;aspect-ratio:16/9;object-fit:cover;border:1px solid var(--line);border-radius:5px;transform:scaleX(-1);background:#02070b}
 #handVideo.active{display:block}
-.app{height:100dvh;display:grid;grid-template-rows:58px 1fr 27px}.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:#06111ce8;box-shadow:0 5px 25px #0008;z-index:3}.brand{display:flex;align-items:center;gap:12px;letter-spacing:.2em;font-weight:800}.sigil{width:27px;height:27px;border:1px solid var(--cyan);transform:rotate(45deg);box-shadow:0 0 14px #55e6ff55;position:relative}.sigil:after{content:"";position:absolute;inset:5px;border:1px solid var(--mint)}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.25em;font-weight:500}.top-actions{display:flex;gap:8px;align-items:center}.status{color:var(--mint);font-size:10px;letter-spacing:.12em}.workspace{display:grid;grid-template-columns:220px minmax(300px,1fr) 260px;min-height:0}.panel{background:var(--panel);backdrop-filter:blur(12px);min-height:0;overflow:auto}.left{border-right:1px solid var(--line);padding:16px 12px}.right{border-left:1px solid var(--line);padding:16px 13px}.section-title{font-size:10px;letter-spacing:.2em;color:var(--muted);margin:0 0 12px}.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{min-height:64px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left}.tool b{font-size:19px;font-weight:400;color:var(--mint)}.tool span{font-size:10px;color:#c6e8f2}.hint{color:var(--muted);font-size:10px;line-height:1.6;margin:14px 2px}.divider{height:1px;background:var(--line);margin:17px 0}.scene-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;margin:3px 0;text-align:left;color:#b6d8e5;background:transparent;border-color:transparent}.scene-row.selected{border-color:#42dff755;background:#1b62752b;color:white}.scene-row .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}.scene-row .obj-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.stage{position:relative;min-width:0;min-height:0;overflow:hidden}#viewport{position:absolute;inset:0}.stage:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(90deg,#55e6ff08 1px,transparent 1px),linear-gradient(#55e6ff08 1px,transparent 1px);background-size:50px 50px;mask-image:radial-gradient(ellipse,black,transparent 75%)}.stage-label{position:absolute;z-index:2;top:16px;left:18px;color:#a4d9e8;font-size:10px;letter-spacing:.18em;pointer-events:none}.stage-label strong{display:block;color:var(--cyan);font-size:12px;margin-bottom:4px}.stage-help{position:absolute;z-index:2;bottom:15px;left:18px;color:#7eabbc;font-size:10px;pointer-events:none}.axis{position:absolute;right:18px;top:18px;z-index:2;color:#75b4c8;font-size:9px;letter-spacing:.12em}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;color:#8cb4c5;z-index:2}.empty strong{font-size:15px;letter-spacing:.2em;color:var(--cyan);font-weight:500}.empty span{margin-top:8px;font-size:11px}.field{margin:13px 0}.field label{display:flex;justify-content:space-between;color:#a7cbd8;font-size:10px;margin-bottom:6px;letter-spacing:.08em}.field input[type=text],.field input[type=number]{width:100%;background:#06131f;border:1px solid #245064;color:var(--text);border-radius:4px;padding:8px}.triple{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.triple input{min-width:0;width:100%;background:#06131f;border:1px solid #245064;color:var(--text);border-radius:4px;padding:7px 4px;text-align:center}.field input[type=color]{width:100%;height:32px;background:#06131f;border:1px solid #245064;border-radius:4px;padding:3px}.muted{color:var(--muted)}.danger{color:#ff9b9b;border-color:#9e4a55;background:#35151d66}.bottom{display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:1px solid var(--line);color:#7399aa;font-size:9px;letter-spacing:.1em;background:#06111c}.toast{position:absolute;z-index:5;bottom:50px;left:50%;transform:translateX(-50%);padding:9px 14px;border:1px solid var(--line);background:#071b28ed;color:var(--mint);border-radius:5px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}.mobile-tabs{display:none}
-@media(max-width:850px){.workspace{grid-template-columns:180px minmax(260px,1fr)}.right{display:none}}
-@media(max-width:600px){body{overflow:auto}.app{height:100dvh;grid-template-rows:54px 1fr 28px}.topbar{padding:0 10px}.brand{font-size:11px}.top-actions button{padding:7px;font-size:10px}.status{display:none}.workspace{grid-template-columns:1fr;grid-template-rows:1fr}.left{display:none}.stage{min-height:0}.mobile-tabs{display:flex;position:absolute;z-index:4;bottom:10px;left:50%;transform:translateX(-50%);gap:5px;background:#071724dd;padding:5px;border:1px solid var(--line);border-radius:7px}.mobile-tabs button{font-size:10px;padding:7px}.stage-help{bottom:55px}}
+.app{height:100dvh;display:grid;grid-template-rows:58px 1fr 27px}.topbar{display:flex;align-items:center;justify-content:space-between;padding:0 18px;border-bottom:1px solid var(--line);background:#06111ce8;box-shadow:0 5px 25px #0008;z-index:3}.brand{display:flex;align-items:center;gap:12px;letter-spacing:.2em;font-weight:800}.sigil{width:27px;height:27px;border:1px solid var(--cyan);transform:rotate(45deg);box-shadow:0 0 14px #55e6ff55;position:relative}.sigil:after{content:"";position:absolute;inset:5px;border:1px solid var(--mint)}.brand small{display:block;color:var(--muted);font-size:9px;letter-spacing:.25em;font-weight:500}.top-actions{display:flex;gap:8px;align-items:center}.status{color:var(--mint);font-size:10px;letter-spacing:.12em}.workspace{display:grid;grid-template-columns:220px minmax(300px,1fr) 260px;min-height:0}.panel{background:var(--panel);backdrop-filter:blur(12px);min-height:0;overflow:auto}.left{border-right:1px solid var(--line);padding:16px 12px}.right{border-left:1px solid var(--line);padding:16px 13px}.section-title{font-size:10px;letter-spacing:.2em;color:var(--muted);margin:0 0 12px}.tool-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.tool{min-height:64px;display:flex;flex-direction:column;align-items:flex-start;justify-content:space-between;text-align:left}.tool b{font-size:19px;font-weight:400;color:var(--mint)}.tool span{font-size:10px;color:#c6e8f2}.hint{color:var(--muted);font-size:10px;line-height:1.6;margin:14px 2px}.divider{height:1px;background:var(--line);margin:17px 0}.scene-row{display:flex;align-items:center;gap:8px;width:100%;padding:8px 9px;margin:3px 0;text-align:left;color:#b6d8e5;background:transparent;border-color:transparent}.scene-row.selected{border-color:#42dff755;background:#1b62752b;color:white}.scene-row .dot{width:7px;height:7px;border-radius:50%;background:var(--mint);box-shadow:0 0 8px var(--mint)}.scene-row .obj-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:1}.stage{position:relative;min-width:0;min-height:0;overflow:hidden}#viewport{position:absolute;inset:0}.stage:before{content:"";position:absolute;inset:0;pointer-events:none;z-index:1;background:linear-gradient(90deg,#55e6ff08 1px,transparent 1px),linear-gradient(#55e6ff08 1px,transparent 1px);background-size:50px 50px;mask-image:radial-gradient(ellipse,black,transparent 75%)}.stage-label{position:absolute;z-index:2;top:16px;left:18px;color:#a4d9e8;font-size:10px;letter-spacing:.18em;pointer-events:none}.stage-label strong{display:block;color:var(--cyan);font-size:12px;margin-bottom:4px}.stage-help{position:absolute;z-index:2;bottom:15px;left:18px;color:#7eabbc;font-size:10px;pointer-events:none}.axis{position:absolute;right:18px;top:18px;z-index:2;color:#75b4c8;font-size:9px;letter-spacing:.12em}.empty{position:absolute;inset:0;display:grid;place-content:center;text-align:center;pointer-events:none;color:#8cb4c5;z-index:2}.empty strong{font-size:15px;letter-spacing:.2em;color:var(--cyan);font-weight:500}.empty span{margin-top:8px;font-size:11px}.field{margin:13px 0}.field label{display:flex;justify-content:space-between;color:#a7cbd8;font-size:10px;margin-bottom:6px;letter-spacing:.08em}.field input[type=text],.field input[type=number]{width:100%;background:#06131f;border:1px solid #245064;color:var(--text);border-radius:4px;padding:8px}.triple{display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.triple input{min-width:0;width:100%;background:#06131f;border:1px solid #245064;color:var(--text);border-radius:4px;padding:7px 4px;text-align:center}.field input[type=color]{width:100%;height:32px;background:#06131f;border:1px solid #245064;border-radius:4px;padding:3px}.muted{color:var(--muted)}.danger{color:#ff9b9b;border-color:#9e4a55;background:#35151d66}.bottom{display:flex;justify-content:space-between;align-items:center;padding:0 12px;border-top:1px solid var(--line);color:#7399aa;font-size:9px;letter-spacing:.1em;background:#06111c}.toast{position:absolute;z-index:5;bottom:50px;left:50%;transform:translateX(-50%);padding:9px 14px;border:1px solid var(--line);background:#071b28ed;color:var(--mint);border-radius:5px;opacity:0;transition:opacity .2s;pointer-events:none}.toast.show{opacity:1}.mobile-tabs{display:none}.panel-close{display:none;width:100%;margin-bottom:12px}.panel-backdrop{display:none}
+@media(max-width:850px){.workspace{grid-template-columns:200px minmax(260px,1fr)}.panel.right{position:fixed;z-index:20;top:0;right:0;bottom:0;width:min(320px,88vw);transform:translateX(105%);transition:transform .22s ease;box-shadow:-18px 0 45px #000a}.panel.right.open{transform:none}.panel-close{display:block}.panel-backdrop{display:block;position:fixed;inset:0;z-index:15;background:#02070bb8;opacity:0;pointer-events:none;transition:opacity .2s}.panel-backdrop.show{opacity:1;pointer-events:auto}.mobile-tabs{display:flex;position:absolute;z-index:4;bottom:10px;left:50%;transform:translateX(-50%);gap:5px;background:#071724dd;padding:5px;border:1px solid var(--line);border-radius:7px}.mobile-tabs button{font-size:10px;padding:7px;white-space:nowrap}.stage-help{bottom:55px}}
+@media(max-width:600px){body{overflow:hidden}.app{height:100dvh;grid-template-rows:54px 1fr 28px}.topbar{padding:0 8px;gap:8px}.brand{font-size:10px;gap:8px;letter-spacing:.12em;white-space:nowrap}.brand small{display:none}.sigil{width:20px;height:20px;flex:none}.top-actions{gap:4px;overflow-x:auto;scrollbar-width:none}.top-actions::-webkit-scrollbar{display:none}.top-actions button{padding:6px;font-size:9px;white-space:nowrap}.status{display:none}.workspace{grid-template-columns:1fr;grid-template-rows:1fr}.panel.left{position:fixed;z-index:20;top:0;left:0;bottom:0;width:min(300px,88vw);transform:translateX(-105%);transition:transform .22s ease;box-shadow:18px 0 45px #000a}.panel.left.open{transform:none}.stage{min-height:0}.bottom{font-size:8px;gap:8px}.bottom span:last-child{display:none}.stage-label{left:10px;top:10px}.axis{right:10px;top:10px}}
 </style>
 <script type="importmap">
 {"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
@@ -21,11 +29,13 @@ button,input{font:inherit}button{cursor:pointer;color:var(--cyan);background:rgb
 <body>
 <div class="app">
 <header class="topbar">
-  <div class="brand"><div class="sigil"></div><div>PROJECT HOLO<small>ENGINEERING WORKBENCH // BUILD 0.1</small></div></div>
+  <div class="brand"><div class="sigil"></div><div>PROJECT HOLO<small>ENGINEERING WORKBENCH // BUILD 0.2</small></div></div>
   <div class="top-actions"><span class="status">● SYSTEM ONLINE</span><button id="saveBtn">SAVE SCENE</button><button id="exportBtn">EXPORT JSON</button><button id="importBtn">IMPORT</button><input id="fileInput" type="file" accept=".json,application/json" hidden></div>
 </header>
 <main class="workspace">
-  <aside class="panel left">
+  <div class="panel-backdrop" id="panelBackdrop"></div>
+  <aside class="panel left" id="toolsPanel" aria-label="Tools and scene hierarchy">
+    <button class="panel-close" data-close-panels>CLOSE PANEL ✕</button>
     <h2 class="section-title">COMPONENT FABRICATOR</h2>
     <div class="tool-grid">
       <button class="tool" data-add="box"><b>□</b><span>Cube</span></button>
@@ -51,21 +61,23 @@ button,input{font:inherit}button{cursor:pointer;color:var(--cyan);background:rgb
     <div class="stage-label"><strong>HOLO / SPATIAL VIEWPORT</strong>WORLD COORDINATES · METRIC UNITS</div>
     <div class="axis">X <span style="color:#ff8b8b">●</span> &nbsp; Y <span style="color:#8cffbd">●</span> &nbsp; Z <span style="color:#79baff">●</span></div>
     <div class="empty" id="emptyState"><strong>WORKSPACE READY</strong><span>Instantiate a component to begin engineering.</span></div>
-    <div class="stage-help">ORBIT: DRAG &nbsp;·&nbsp; ZOOM: SCROLL &nbsp;·&nbsp; SELECT: CLICK OBJECT</div>
-    <div class="mobile-tabs"><button id="addMobile">+ ADD</button><button id="inspectMobile">INSPECT</button></div>
+    <div class="stage-help">ORBIT: DRAG &nbsp;·&nbsp; ZOOM: SCROLL &nbsp;·&nbsp; SELECT: CLICK &nbsp;·&nbsp; DEL / CTRL+D / R</div>
+    <div class="mobile-tabs"><button id="addMobile" aria-controls="toolsPanel" aria-expanded="false">TOOLS</button><button id="inspectMobile" aria-controls="inspectorPanel" aria-expanded="false">INSPECT</button></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
   </section>
-  <aside class="panel right">
+  <aside class="panel right" id="inspectorPanel" aria-label="Component inspector">
+    <button class="panel-close" data-close-panels>CLOSE PANEL ✕</button>
     <h2 class="section-title">COMPONENT INSPECTOR</h2>
     <div id="inspector"><p class="muted">Select a component in the viewport or scene hierarchy to inspect its parameters.</p></div>
   </aside>
 </main>
-<footer class="bottom"><span>HOLO CORE // LOCAL SESSION</span><span id="footerState">0 COMPONENTS · UNSAVED</span><span>THREE.JS RENDERER</span></footer>
+<footer class="bottom"><span>HOLO CORE // LOCAL SESSION</span><span id="footerState">0 COMPONENTS · NOT SAVED</span><span>THREE.JS RENDERER</span></footer>
 </div>
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { createObject, updateTransform, removeObject, serializeScene, deserializeScene } from "./src/scene-model.js";
+import { createObject, updateTransform, serializeScene, deserializeScene } from "./src/scene-model.js";
+import { classifyHandGesture } from "./src/hand-gestures.js";
 
 const viewport=document.querySelector("#viewport");
 const scene=new THREE.Scene();
@@ -77,15 +89,18 @@ renderer.setPixelRatio(Math.min(devicePixelRatio,2));
 renderer.outputColorSpace=THREE.SRGBColorSpace;
 renderer.toneMapping=THREE.ACESFilmicToneMapping;
 renderer.toneMappingExposure=1.15;
+renderer.shadowMap.enabled=true;
+renderer.shadowMap.type=THREE.PCFSoftShadowMap;
 viewport.appendChild(renderer.domElement);
 const controls=new OrbitControls(camera,renderer.domElement);
 controls.enableDamping=true; controls.target.set(0,0.6,0);
 scene.add(new THREE.HemisphereLight(0x9beaff,0x102030,2.0));
-const key=new THREE.DirectionalLight(0x9beaff,2.4);key.position.set(5,8,5);scene.add(key);
+const key=new THREE.DirectionalLight(0x9beaff,2.4);key.position.set(5,8,5);key.castShadow=true;key.shadow.mapSize.set(2048,2048);key.shadow.camera.left=-8;key.shadow.camera.right=8;key.shadow.camera.top=8;key.shadow.camera.bottom=-8;key.shadow.camera.near=.5;key.shadow.camera.far=25;key.shadow.bias=-0.0004;scene.add(key);
+const shadowGround=new THREE.Mesh(new THREE.PlaneGeometry(20,20),new THREE.ShadowMaterial({opacity:.32}));shadowGround.rotation.x=-Math.PI/2;shadowGround.position.y=-.02;shadowGround.receiveShadow=true;scene.add(shadowGround);
 const rim=new THREE.PointLight(0x25ffd0,18,18);rim.position.set(-5,3,-4);scene.add(rim);
 const grid=new THREE.GridHelper(20,40,0x267b91,0x143b4b);grid.position.y=-.015;scene.add(grid);
 const axes=new THREE.AxesHelper(2.2);axes.position.set(-4.8,0,-4.8);scene.add(axes);
-const objects=[]; const meshes=new Map(); let selectedId=null; let dirty=false;
+const objects=[]; const meshes=new Map(); let selectedId=null; let dirty=false; let hasSavedScene=false; let selectionHelper=null;
 const geometries={box:()=>new THREE.BoxGeometry(1,1,1),sphere:()=>new THREE.SphereGeometry(.65,32,24),cylinder:()=>new THREE.CylinderGeometry(.55,.55,1.2,32),cone:()=>new THREE.ConeGeometry(.65,1.3,32),torus:()=>new THREE.TorusGeometry(.55,.18,16,48)};
 const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
 function material(color){return new THREE.MeshStandardMaterial({color,metalness:.55,roughness:.28,emissive:color,emissiveIntensity:.12});}
@@ -95,24 +110,63 @@ function makeMesh(object){
   mesh.position.set(...object.transform.position);mesh.rotation.set(...object.transform.rotation.map(v=>THREE.MathUtils.degToRad(v)));mesh.scale.set(...object.transform.scale);
   scene.add(mesh);meshes.set(object.id,mesh);return mesh;
 }
-function syncScene(){
+function updateFooter(){
   document.querySelector("#objectCount").textContent=String(objects.length).padStart(2,"0");
-  document.querySelector("#footerState").textContent=`${objects.length} COMPONENTS · ${dirty?"UNSAVED":"SAVED"}`;
+  const state=dirty?"UNSAVED CHANGES":hasSavedScene?"SAVED":"NOT SAVED";
+  document.querySelector("#footerState").textContent=`${objects.length} COMPONENTS · ${state}`;
   document.querySelector("#emptyState").style.display=objects.length?"none":"grid";
+}
+function syncScene(){
+  updateFooter();
   const list=document.querySelector("#sceneList");list.innerHTML="";
   if(!objects.length){list.innerHTML='<p class="muted">No components instantiated.</p>';return;}
-  objects.forEach(o=>{const b=document.createElement("button");b.className="scene-row"+(o.id===selectedId?" selected":"");b.innerHTML=`<span class="dot"></span><span class="obj-name"></span><span>›</span>`;b.querySelector(".obj-name").textContent=o.name;b.addEventListener("click",()=>select(o.id));list.append(b);});
+  objects.forEach(o=>{const b=document.createElement("button");b.className="scene-row"+(o.id===selectedId?" selected":"");b.innerHTML=`<span class="dot"></span><span class="obj-name"></span><span>›</span>`;b.querySelector(".obj-name").textContent=o.name;b.addEventListener("click",()=>{select(o.id);if(innerWidth<=850)openPanel("inspector");});list.append(b);});
 }
 function markDirty(){dirty=true;syncScene();}
+function persistScene(message){
+  try{
+    localStorage.setItem("project-holo-scene",serializeScene(objects));
+    hasSavedScene=true;dirty=false;syncScene();
+    if(message)toast(message);
+    return true;
+  }catch{
+    dirty=true;syncScene();toast("Could not save in this browser");return false;
+  }
+}
+function persistDeletionIfSaved(){
+  // If a saved scene exists, keep it in sync so deleted/cleared objects do not resurrect on reload.
+  if(hasSavedScene)persistScene();
+  else markDirty();
+}
+function refreshSelectionHighlight(){
+  meshes.forEach((mesh,id)=>{mesh.material.emissiveIntensity=id===selectedId?.5:.12;});
+  if(selectionHelper){scene.remove(selectionHelper);selectionHelper.geometry.dispose();selectionHelper.material.dispose();selectionHelper=null;}
+  const selectedMesh=selectedId?meshes.get(selectedId):null;
+  if(selectedMesh){selectionHelper=new THREE.BoxHelper(selectedMesh,0x55ffd0);selectionHelper.material.depthTest=false;selectionHelper.renderOrder=10;scene.add(selectionHelper);}
+}
 function toast(message){const el=document.querySelector("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),1800);}
+const componentNames={box:"Cube",sphere:"Sphere",cylinder:"Cylinder",cone:"Cone",torus:"Torus"};
+function nextComponentNumber(type){
+  const pattern=new RegExp(`^${componentNames[type]} (\\d+)$`);
+  return objects.reduce((max,o)=>{const match=o.type===type?o.name.match(pattern):null;return match?Math.max(max,Number(match[1])):max;},0)+1;
+}
 function addObject(type){
-  const number=objects.filter(o=>o.type===type).length+1;
-  const names={box:"Cube",sphere:"Sphere",cylinder:"Cylinder",cone:"Cone",torus:"Torus"};
+  const number=nextComponentNumber(type);
+  const names=componentNames;
   const object=createObject(`${names[type]} ${number}`,type,Date.now());
   object.transform.position=[(objects.length%3-1)*1.7,0.7,Math.floor(objects.length/3)*1.7];
   objects.push(object);makeMesh(object);select(object.id);markDirty();toast(`${object.name} instantiated`);
 }
-function select(id){selectedId=id;const object=objects.find(o=>o.id===id);syncScene();renderInspector(object);}
+function select(id){selectedId=id;const object=objects.find(o=>o.id===id);refreshSelectionHighlight();syncScene();renderInspector(object);}
+function duplicateObject(id=selectedId){
+  const source=objects.find(o=>o.id===id);if(!source){toast("Select a component first");return;}
+  const copy=createObject(`${source.name} Copy`,source.type,Date.now());
+  copy.transform=JSON.parse(JSON.stringify(source.transform));
+  copy.transform.position=[copy.transform.position[0]+.6,copy.transform.position[1],copy.transform.position[2]+.6];
+  copy.material={...source.material};
+  objects.push(copy);makeMesh(copy);select(copy.id);markDirty();toast(`${copy.name} duplicated`);
+}
+function resetView(){camera.position.set(7,6,9);controls.target.set(0,.6,0);controls.update();toast("View reset");}
 function renderInspector(object){
  const root=document.querySelector("#inspector");root.innerHTML="";
  if(!object){root.innerHTML='<p class="muted">Select a component in the viewport or scene hierarchy to inspect its parameters.</p>';return;}
@@ -127,30 +181,90 @@ function renderInspector(object){
  }
  const color=document.createElement("div");color.className="field";color.innerHTML='<label>MATERIAL / EMISSION</label><input type="color" id="objectColor">';color.querySelector("input").value=object.material.color;root.append(color);
  color.querySelector("input").addEventListener("input",e=>{object.material.color=e.target.value;meshes.get(object.id).material.color.set(e.target.value);meshes.get(object.id).material.emissive.set(e.target.value);markDirty();});
+ const duplicate=document.createElement("button");duplicate.style.width="100%";duplicate.style.marginBottom="8px";duplicate.textContent="DUPLICATE COMPONENT";duplicate.addEventListener("click",()=>duplicateObject(object.id));root.append(duplicate);
  const del=document.createElement("button");del.className="danger";del.style.width="100%";del.textContent="REMOVE COMPONENT";del.addEventListener("click",()=>deleteObject(object.id));root.append(del);
 }
-function applyTransform(object){const m=meshes.get(object.id);m.position.set(...object.transform.position);m.rotation.set(...object.transform.rotation.map(v=>THREE.MathUtils.degToRad(v)));m.scale.set(...object.transform.scale);}
-function deleteObject(id){const index=objects.findIndex(o=>o.id===id);if(index<0)return;objects.splice(index,1);scene.remove(meshes.get(id));meshes.get(id).geometry.dispose();meshes.get(id).material.dispose();meshes.delete(id);selectedId=null;renderInspector(null);markDirty();toast("Component removed");}
-renderer.domElement.addEventListener("pointerdown",event=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([...meshes.values()]);if(hits.length)select(hits[0].object.userData.objectId);});
+function applyTransform(object){const m=meshes.get(object.id);if(!m)return;m.position.set(...object.transform.position);m.rotation.set(...object.transform.rotation.map(v=>THREE.MathUtils.degToRad(v)));m.scale.set(...object.transform.scale);if(object.id===selectedId&&selectionHelper)selectionHelper.update();}
+function removeMesh(id){
+  const mesh=meshes.get(id);if(!mesh)return;
+  scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();meshes.delete(id);
+}
+function deleteObject(id,{announce=true}={}){
+  const index=objects.findIndex(o=>o.id===id);if(index<0)return;
+  objects.splice(index,1);removeMesh(id);
+  if(selectedId===id){selectedId=null;refreshSelectionHighlight();renderInspector(null);}
+  persistDeletionIfSaved();
+  if(announce)toast("Component removed");
+}
+function clearWorkspace(){
+  if(!objects.length)return;
+  if(!confirm("Clear every component from this workspace?"))return;
+  objects.splice(0,objects.length);
+  [...meshes.keys()].forEach(removeMesh);
+  selectedId=null;refreshSelectionHighlight();renderInspector(null);
+  persistDeletionIfSaved();toast("Workspace cleared");
+}
+// Select on a genuine click/tap only, so starting an orbit drag does not change selection.
+let pointerStart=null;
+renderer.domElement.addEventListener("pointerdown",event=>{pointerStart={x:event.clientX,y:event.clientY,time:performance.now()};});
+renderer.domElement.addEventListener("pointerup",event=>{
+  if(!pointerStart)return;
+  const moved=Math.hypot(event.clientX-pointerStart.x,event.clientY-pointerStart.y);
+  const elapsed=performance.now()-pointerStart.time;pointerStart=null;
+  if(moved>6||elapsed>600)return;
+  const rect=renderer.domElement.getBoundingClientRect();
+  pointer.x=((event.clientX-rect.left)/rect.width)*2-1;
+  pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const hits=raycaster.intersectObjects([...meshes.values()]);
+  select(hits.length?hits[0].object.userData.objectId:null);
+});
+renderer.domElement.addEventListener("pointercancel",()=>{pointerStart=null;});
 function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
 new ResizeObserver(resize).observe(viewport);resize();
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
+function animate(){requestAnimationFrame(animate);controls.update();if(selectionHelper)selectionHelper.update();renderer.render(scene,camera);}animate();
 document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>addObject(b.dataset.add)));
-document.querySelector("#clearBtn").addEventListener("click",()=>{if(!objects.length)return;if(!confirm("Clear every component from this workspace?"))return;[...objects].forEach(o=>deleteObject(o.id));toast("Workspace cleared");});
-document.querySelector("#saveBtn").addEventListener("click",()=>{localStorage.setItem("project-holo-scene",serializeScene(objects));dirty=false;syncScene();toast("Scene saved in this browser");});
+document.querySelector("#clearBtn").addEventListener("click",clearWorkspace);
+document.querySelector("#saveBtn").addEventListener("click",()=>persistScene("Scene saved in this browser"));
 function downloadScene(){const blob=new Blob([serializeScene(objects)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="holo-scene.json";a.click();URL.revokeObjectURL(url);toast("Scene exported");}
 document.querySelector("#exportBtn").addEventListener("click",downloadScene);
 document.querySelector("#importBtn").addEventListener("click",()=>document.querySelector("#fileInput").click());
-document.querySelector("#fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const incoming=deserializeScene(await file.text());[...objects].forEach(o=>{scene.remove(meshes.get(o.id));meshes.get(o.id).geometry.dispose();meshes.get(o.id).material.dispose();meshes.delete(o.id);});objects.splice(0,objects.length,...incoming);objects.forEach(makeMesh);selectedId=null;renderInspector(null);dirty=true;syncScene();toast("Scene imported");}catch(error){toast(error.message);}e.target.value="";});
-document.querySelector("#addMobile").addEventListener("click",()=>{const types=["box","sphere","cylinder","cone","torus"];addObject(types[objects.length%types.length]);});
-document.querySelector("#inspectMobile").addEventListener("click",()=>toast(selectedId?"Select properties in the desktop inspector":"Select a component first"));
+document.querySelector("#fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const incoming=deserializeScene(await file.text());[...meshes.keys()].forEach(removeMesh);objects.splice(0,objects.length,...incoming);objects.forEach(makeMesh);selectedId=null;refreshSelectionHighlight();renderInspector(null);dirty=true;syncScene();toast("Scene imported — save to keep it here");}catch(error){toast(error.message);}e.target.value="";});
+const toolsPanel=document.querySelector("#toolsPanel");
+const inspectorPanel=document.querySelector("#inspectorPanel");
+const panelBackdrop=document.querySelector("#panelBackdrop");
+function closePanels(){
+  toolsPanel.classList.remove("open");inspectorPanel.classList.remove("open");panelBackdrop.classList.remove("show");
+  document.querySelector("#addMobile").setAttribute("aria-expanded","false");
+  document.querySelector("#inspectMobile").setAttribute("aria-expanded","false");
+}
+function openPanel(which){
+  closePanels();
+  const panel=which==="tools"?toolsPanel:inspectorPanel;
+  panel.classList.add("open");panelBackdrop.classList.add("show");
+  document.querySelector(which==="tools"?"#addMobile":"#inspectMobile").setAttribute("aria-expanded","true");
+}
+document.querySelector("#addMobile").addEventListener("click",()=>openPanel("tools"));
+document.querySelector("#inspectMobile").addEventListener("click",()=>openPanel("inspector"));
+panelBackdrop.addEventListener("click",closePanels);
+document.querySelectorAll("[data-close-panels]").forEach(b=>b.addEventListener("click",closePanels));
+window.addEventListener("resize",()=>{if(innerWidth>850)closePanels();});
+document.addEventListener("keydown",event=>{
+  const target=event.target;
+  const typing=target instanceof HTMLInputElement||target instanceof HTMLTextAreaElement||target?.isContentEditable;
+  if(event.key==="Escape"){closePanels();if(!typing)select(null);return;}
+  if(typing)return;
+  if((event.ctrlKey||event.metaKey)&&event.key.toLowerCase()==="d"){event.preventDefault();duplicateObject();}
+  else if((event.key==="Delete"||event.key==="Backspace")&&selectedId){event.preventDefault();deleteObject(selectedId);}
+  else if(event.key.toLowerCase()==="r"&&!event.ctrlKey&&!event.metaKey&&!event.altKey){resetView();}
+});
 // Hand tracking: MediaPipe runs locally in this browser tab; camera frames are not uploaded.
 const handToggle=document.querySelector("#handToggle");
 const handStatus=document.querySelector("#handStatus");
 const handVideo=document.querySelector("#handVideo");
 let handLandmarker=null, cameraStream=null, handActive=false, handFrame=null;
 let wasPinching=false, dragPlane=null, dragOffset=new THREE.Vector3();
-let lastHandDetection=0;
+let lastHandDetection=0; let lastHandUiUpdate=0;
 function setHandStatus(message){handStatus.textContent=message;}
 function handPointerToRay(landmark){
   // Mirror the webcam preview so the hand behaves like a mirror.
@@ -183,11 +297,14 @@ function moveDraggedObject(landmark){
   if(!mesh||!object)return;
   mesh.position.copy(intersection.add(dragOffset));
   object.transform.position=[mesh.position.x,mesh.position.y,mesh.position.z];
-  markDirty();
-  renderInspector(object);
+  dirty=true;
+  const now=performance.now();
+  if(now-lastHandUiUpdate>120){lastHandUiUpdate=now;updateFooter();}
 }
 function stopObjectDrag(){
+  const object=objects.find(item=>item.id===selectedId);
   dragPlane=null;wasPinching=false;controls.enabled=true;
+  if(object){syncScene();renderInspector(object);}
 }
 async function toggleHandTracking(){
   if(handActive){stopHandTracking();return;}
@@ -200,10 +317,17 @@ async function toggleHandTracking(){
     const fileset=await vision.FilesetResolver.forVisionTasks(
       "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
     );
-    handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{
-      baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},
-      runningMode:"VIDEO",numHands:1
-    });
+    const modelAssetPath="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    try{
+      handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath,delegate:"GPU"},runningMode:"VIDEO",numHands:1
+      });
+    }catch{
+      setHandStatus("GPU unavailable · Falling back to CPU hand tracking…");
+      handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{
+        baseOptions:{modelAssetPath,delegate:"CPU"},runningMode:"VIDEO",numHands:1
+      });
+    }
     cameraStream=await navigator.mediaDevices.getUserMedia({
       video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false
     });
@@ -226,8 +350,8 @@ function handLoop(){
     const result=handLandmarker.detectForVideo(handVideo,now);
     const landmarks=result.landmarks?.[0];
     if(landmarks){
-      const thumb=landmarks[4], index=landmarks[8];
-      const pinch=Math.hypot(thumb.x-index.x,thumb.y-index.y)<0.055;
+      const index=landmarks[8];
+      const pinch=classifyHandGesture(landmarks).gesture==="pinch";
       if(pinch&&!wasPinching){
         wasPinching=startObjectDrag(index);
         if(wasPinching)setHandStatus("Pinching · Move your hand to reposition the selected component.");
@@ -254,7 +378,10 @@ function stopHandTracking(){
 }
 handToggle.addEventListener("click",toggleHandTracking);
 window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
-try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
+try{
+  const saved=localStorage.getItem("project-holo-scene");
+  if(saved!==null){hasSavedScene=true;deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});dirty=false;}
+}catch{hasSavedScene=false;dirty=objects.length>0;toast("Saved scene could not be loaded");}
 syncScene();
 </script>
 </body>

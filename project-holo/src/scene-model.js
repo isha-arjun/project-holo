@@ -46,24 +46,47 @@ export function deserializeScene(source) {
   } catch {
     throw new Error("Scene file is not valid JSON");
   }
+
+  const validVector = value =>
+    Array.isArray(value) && value.length === 3 && value.every(Number.isFinite);
+  const validObject = object =>
+    object &&
+    typeof object === "object" &&
+    typeof object.id === "string" && object.id.trim().length > 0 &&
+    typeof object.name === "string" && object.name.trim().length > 0 &&
+    ["box", "sphere", "cylinder", "torus", "cone"].includes(object.type) &&
+    object.transform &&
+    validVector(object.transform.position) &&
+    validVector(object.transform.rotation) &&
+    validVector(object.transform.scale) &&
+    object.transform.scale.every(value => value > 0) &&
+    object.material &&
+    typeof object.material === "object" &&
+    typeof object.material.color === "string" &&
+    /^#[0-9a-fA-F]{6}$/.test(object.material.color);
+
   if (
     !parsed ||
     parsed.format !== "PROJECT-HOLO" ||
     parsed.version !== 1 ||
     !Array.isArray(parsed.objects) ||
-    parsed.objects.some(object =>
-      !object || typeof object.id !== "string" ||
-      typeof object.name !== "string" ||
-      !["box", "sphere", "cylinder", "torus", "cone"].includes(object.type) ||
-      !object.transform ||
-      !["position", "rotation", "scale"].every(key =>
-        Array.isArray(object.transform[key]) &&
-        object.transform[key].length === 3 &&
-        object.transform[key].every(Number.isFinite)
-      )
-    )
+    parsed.objects.some(object => !validObject(object)) ||
+    new Set(parsed.objects.map(object => object.id)).size !== parsed.objects.length
   ) {
     throw new Error("File does not contain a valid scene");
   }
-  return parsed.objects;
+
+  // Return normalized copies so imported data cannot mutate the parsed payload
+  // or smuggle unexpected nested objects into the workbench.
+  return parsed.objects.map(object => ({
+    id: object.id,
+    name: object.name,
+    type: object.type,
+    transform: {
+      position: [...object.transform.position],
+      rotation: [...object.transform.rotation],
+      scale: [...object.transform.scale]
+    },
+    material: { color: object.material.color.toLowerCase() }
+  }));
 }
