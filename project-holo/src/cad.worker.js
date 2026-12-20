@@ -78,8 +78,6 @@ async function exportSceneSTEP(scene){
 }
 async function exportSceneSTL(scene){
   await initKernel();
-  const items=await buildSceneShapes(scene);
-  if(!items.length)throw new Error("The scene has no visible geometry to export.");
   const shapes=[];
   for(const group of resolveSceneGroups(scene)){
     let shape=null;
@@ -88,6 +86,7 @@ async function exportSceneSTL(scene){
     else if(group.holes.length)shape=await buildShape(group.holes[0].features);
     if(shape)shapes.push(shape);
   }
+  if(!shapes.length)throw new Error("The scene has no visible geometry to export.");
   const combined=shapes.slice(1).reduce((acc,shape)=>acc.fuse(shape),shapes[0]);
   return combined.blobSTL({tolerance:0.08,angularTolerance:15});
 }
