@@ -87,3 +87,8 @@ test("calibration derives bounded pinch and open-palm thresholds", () => {
   assert.ok(result.pinchReleaseRatio>result.pinchEnterRatio);
   assert.ok(result.openPalmExtensionRatio>=1.04&&result.openPalmExtensionRatio<=1.25);
 });
+
+test("rejects calibration samples that do not represent distinct pinch and open poses", () => {
+  assert.equal(createGestureCalibration(Array(20).fill(0.2), Array(20).fill(0.8)), null);
+  assert.equal(createGestureCalibration(Array(20).fill(0.2), Array(20).fill(1.0)), null);
+});
