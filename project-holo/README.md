@@ -13,6 +13,9 @@ PROJECT HOLO is a browser-based CAD workbench with a cinematic Three.js viewport
 - Three.js viewport with orbit, zoom, selection, PBR materials, illuminated edges, grid, and transform controls
 - Optional experimental MediaPipe hand tracking for quick primitive manipulation
 - Visual Codeblocks Studio with drag-to-snap insertion points, nested loops, reusable variables, live program validation, and translucent CAD previews
+- Independent scene objects with stable IDs, object-level selection, transforms, copying, visibility, deletion, grouping, and ungrouping
+- Separate solid and hole object modes; grouped solids fuse and grouped hole tools subtract from the grouped solid geometry
+- Multi-object scene persistence and STEP/STL export of the resulting assembly
 - Automatic local saving of the Codeblocks program
 
 ## Run locally
@@ -49,13 +52,13 @@ The build command runs the full Node test suite before Vite creates the producti
 4. Use the arrow controls for precise keyboard/touch-friendly reordering. Moving or removing a loop moves/removes its matching end marker too.
 5. Add **REPEAT LOOP** to create a paired loop automatically. Subsequent blocks are inserted inside it. Loops can be nested up to four levels.
 6. Add **SET VARIABLE** blocks and reference values with `$name`. Each loop exposes a configurable index variable (default `$i`). Simple expressions such as `$i * 12` and `$i * $spacing` are supported.
-7. The editor validates the program and generates a translucent CAD preview after a short pause. Press **RUN** to commit the generated features to the CAD history.
+7. Use **NEW SOLID** and **NEW HOLE** to create separate objects. Objects receive IDs such as `object-1` and `object-2`; use **SELECT OBJECT** or **SELECT ALL** before object-level commands.\n8. Use **GROUP SELECTED** to fuse solid objects and subtract any hole objects in that group. **UNGROUP**, **HIDE**, **SHOW**, **DELETE OBJECT**, and **SET SOLID / HOLE** control the scene independently.\n9. The editor validates the program and generates a translucent multi-object CAD preview after a short pause. Press **RUN** to commit the generated scene. STEP and STL export use the grouped scene geometry.
 
 The visual compiler limits each loop to 50 iterations and the generated model to 200 features. The program is automatically saved in the current browser.
 
 ## Scope and limitations
 
-This is an early parametric solid-modelling workbench, not a replacement for FreeCAD or Onshape. Sketching currently uses dimension fields and fixed XY-plane profiles; interactive constrained sketching, face/edge selection, feature parameter editing, assemblies/mates, lofts/revolves, surface modelling, and a full undo/redo stack remain future work. Fillet/chamfer operations apply to all eligible edges and may fail when the chosen radius is too large. Validate exported models before manufacturing use.
+This is an early parametric solid-modelling workbench, not a replacement for FreeCAD or Onshape. Sketching currently uses dimension fields and fixed XY-plane profiles; interactive constrained sketching, face/edge selection, feature parameter editing, persistent assembly constraints/mates, lofts/revolves, surface modelling, and a full undo/redo stack remain future work. Object selection in Codeblocks is currently by generated object ID or name rather than direct viewport picking. Grouping uses boolean fuse/cut operations; it is not yet a constraint-based assembly system. Fillet/chamfer operations apply to all eligible edges and may fail when the chosen radius is too large. Validate exported models before manufacturing use.
 
 Hand tracking is an experimental navigation aid, not a precision CAD input device. Camera frames are processed in the browser and are not uploaded or recorded by this application.
 
