@@ -129,11 +129,11 @@ function meshCAD(result){
   const group=new THREE.Group();group.add(solid,lines);return group;
 }
 async function rebuildCAD(rollback=false){
-  if(!cadFeatures.length){disposeCAD();renderHistory();return;}
+  if(!cadFeatures.length){disposeCAD();renderHistory();return true;}
   status("SOLVING SOLID GEOMETRY · OPEN CASCADE WASM…");
   ["cadExtrude","cadBoss","cadCut","cadFillet","cadChamfer"].forEach(id=>document.querySelector("#"+id).disabled=true);
-  try{const result=await cad.meshCAD(cadFeatures);const next=meshCAD(result);disposeCAD();cadBody=next;cadGroup.add(cadBody);renderHistory();status("KERNEL SOLVED · "+result.bounds.width.toFixed(2)+" × "+result.bounds.height.toFixed(2)+" × "+result.bounds.depth.toFixed(2)+" mm · "+cadFeatures.length+" FEATURES");dirty=true;syncScene();fitView();}
-  catch(err){if(rollback)cadFeatures.pop();status("FEATURE FAILED · "+(err?.message||"Geometry could not be solved"));renderHistory();}
+  try{const result=await cad.meshCAD(cadFeatures);const next=meshCAD(result);disposeCAD();cadBody=next;cadGroup.add(cadBody);renderHistory();status("KERNEL SOLVED · "+result.bounds.width.toFixed(2)+" × "+result.bounds.height.toFixed(2)+" × "+result.bounds.depth.toFixed(2)+" mm · "+cadFeatures.length+" FEATURES");dirty=true;syncScene();fitView();return true;}
+  catch(err){if(rollback)cadFeatures.pop();status("FEATURE FAILED · "+(err?.message||"Geometry could not be solved"));renderHistory();return false;}
   finally{["cadExtrude","cadBoss","cadCut","cadFillet","cadChamfer"].forEach(id=>document.querySelector("#"+id).disabled=false);}
 }
 async function addFeature(type){
@@ -275,7 +275,7 @@ syncScene();
   const spec=specs[type],b={id:++serial,type};spec.fields.forEach(([key,,kind,initial])=>b[key]=kind==="select"?initial[0]:initial);blocks.push(b);render();status.textContent=spec.title+" ADDED";
  }));
  modal.querySelector("#cbRun").addEventListener("click",async()=>{
-  try{const compiled=compileCodeblocks(blocks);const previous=[...cadFeatures];cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();await rebuildCAD();if(cadFeatures.length===compiled.length){status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";}}
+  try{const compiled=compileCodeblocks(blocks);const previous=[...cadFeatures];cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();const solved=await rebuildCAD();if(solved){status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";}}
   catch(e){status.textContent="PROGRAM ERROR · "+e.message;}
  });
  modal.querySelector("#cbClose").addEventListener("click",()=>modal.classList.remove("open"));
