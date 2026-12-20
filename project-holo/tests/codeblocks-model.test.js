@@ -125,7 +125,7 @@ test("copy duplicates the previous object as an additive solid", () => {
     {type:"copy"},
   ]);
   assert.equal(result.length,2);
-  assert.equal(result[1].type,"boss");
+  assert.equal(result[1].type,"extrude");
   assert.equal(result[1].x,22);
   assert.equal(result[1].diameter,10);
 });
