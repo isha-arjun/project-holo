@@ -52,15 +52,16 @@ button{letter-spacing:.04em}
 @media(max-width:850px){.workspace{grid-template-columns:190px minmax(260px,1fr) 250px}.right{display:block}.viewport-readout{display:none}}
 @media(max-width:700px){.workspace{grid-template-columns:1fr}.right{display:none}}
 @media(max-width:600px){.top-actions #viewBtn,.top-actions #stlBtn{display:none}.workspace{grid-template-columns:1fr}.viewport-readout{display:none}}
+
+.cad-panel{padding:12px 10px;border:1px solid #3bdcf044;border-radius:7px;background:linear-gradient(145deg,#0a2638aa,#061522cc);box-shadow:inset 0 0 22px #4beaff08}
+.cad-grid{display:grid;grid-template-columns:1fr 1fr;gap:7px}.cad-grid label{display:block;color:#82b6c8;font-size:9px;letter-spacing:.1em;margin-bottom:4px}.cad-grid input,.cad-grid select{width:100%;min-width:0;padding:7px 6px;color:#e8fbff;background:#06131f;border:1px solid #28566b;border-radius:4px}.cad-actions{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:9px}.cad-actions button{font-size:9px;padding:8px 5px}.cad-primary{grid-column:1/-1;background:linear-gradient(100deg,#15516a,#0d3147);border-color:#69efff88;color:#d5fcff}.cad-history-item{display:flex;gap:8px;align-items:center;padding:8px 7px;border-bottom:1px solid #3bdcf022;color:#b8dce8;font-size:10px}.cad-history-item b{color:#72f4ff;font-size:9px;min-width:20px}.cad-history-item span{flex:1}.cad-pill{font-size:8px;color:#82c6d9;letter-spacing:.12em}.cad-status{font-size:9px;line-height:1.5;color:#8bb7c8;margin-top:8px;min-height:26px}.cad-exports{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:8px}
 </style>
-<script type="importmap">
-{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js","three/addons/":"https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"}}
-</script>
+
 </head>
 <body>
 <div class="app">
 <header class="topbar">
-  <div class="brand"><div class="sigil"></div><div>PROJECT HOLO<small>SPATIAL ENGINEERING SYSTEM // BUILD 0.3</small></div></div>
+  <div class="brand"><div class="sigil"></div><div>PROJECT HOLO<small>PARAMETRIC SPATIAL CAD // BUILD 0.4</small></div></div>
   <div class="top-actions"><span class="status">● SYSTEM ONLINE</span><button id="viewBtn">FIT VIEW</button><button id="stlBtn">EXPORT STL</button><button id="saveBtn">SAVE</button><button id="exportBtn">JSON</button><button id="importBtn">IMPORT</button><input id="fileInput" type="file" accept=".json,application/json" hidden></div>
 </header>
 <main class="workspace">
@@ -73,10 +74,31 @@ button{letter-spacing:.04em}
       <button class="tool" data-add="cone"><b>△</b><span>Cone</span></button>
       <button class="tool" data-add="torus"><b>◎</b><span>Torus</span></button>
     </div>
-    <p class="hint">Fabricate primitives, then use the transform rig to position, rotate and scale them. Orbit with drag; zoom with scroll.</p>
-    <button id="demoBtn" style="width:100%;margin-top:8px">LOAD HOLOGRAPHIC ASSEMBLY</button>
+    <p class="hint">Quick visual primitives are useful for blocking out a scene. For dimensioned solid modelling, use the parametric CAD tools below.</p>
+    <div class="divider"></div>
+    <h2 class="section-title">PARAMETRIC CAD <span class="cad-pill">OCCT KERNEL</span></h2>
+    <div class="cad-panel">
+      <div class="cad-grid">
+        <div style="grid-column:1/-1"><label for="cadProfile">SKETCH PROFILE · XY PLANE</label><select id="cadProfile"><option value="rectangle">Rectangle</option><option value="circle">Circle</option></select></div>
+        <div id="cadWidthWrap"><label for="cadWidth">WIDTH · MM</label><input id="cadWidth" type="number" min="0.1" step="1" value="60"></div>
+        <div id="cadDepthWrap"><label for="cadDepth">DEPTH · MM</label><input id="cadDepth" type="number" min="0.1" step="1" value="40"></div>
+        <div id="cadDiameterWrap" style="display:none"><label for="cadDiameter">DIAMETER · MM</label><input id="cadDiameter" type="number" min="0.1" step="1" value="8"></div>
+        <div><label for="cadHeight">EXTRUSION · MM</label><input id="cadHeight" type="number" min="0.1" step="1" value="8"></div>
+        <div><label for="cadX">OFFSET X · MM</label><input id="cadX" type="number" step="1" value="0"></div>
+        <div><label for="cadY">OFFSET Y · MM</label><input id="cadY" type="number" step="1" value="0"></div>
+        <div><label for="cadZ">OFFSET Z · MM</label><input id="cadZ" type="number" step="1" value="0"></div>
+        <div><label for="cadRadius">EDGE RADIUS · MM</label><input id="cadRadius" type="number" min="0.1" step="0.1" value="1.5"></div>
+      </div>
+      <div class="cad-actions">
+        <button id="cadExtrude" class="cad-primary">＋ CREATE BASE EXTRUSION</button>
+        <button id="cadBoss">ADD BOSS</button><button id="cadCut">CUT / POCKET</button>
+        <button id="cadFillet">FILLET EDGES</button><button id="cadChamfer">CHAMFER EDGES</button>
+      </div>
+      <div id="cadStatus" class="cad-status" role="status" aria-live="polite">CAD kernel loads on demand. Model operations run in a background worker.</div>
+    </div>
     <div class="divider"></div>
     <h2 class="section-title">GESTURE INTERFACE</h2>
+    <button id="demoBtn" style="width:100%;margin-top:8px">LOAD HOLOGRAPHIC ASSEMBLY</button>
     <button id="handToggle" style="width:100%">ACTIVATE HAND TRACKING</button>
     <p id="handStatus" class="hint" role="status" aria-live="polite">Camera off · Processing stays on this device.</p>
     <video id="handVideo" autoplay playsinline muted></video>
@@ -88,7 +110,7 @@ button{letter-spacing:.04em}
   </aside>
   <section class="stage">
     <div id="viewport"></div>
-    <div class="stage-label"><strong>HOLO / SPATIAL VIEWPORT</strong>WORLD COORDINATES · METRIC UNITS</div>
+    <div class="stage-label"><strong>HOLO / SPATIAL VIEWPORT</strong>TRUE SOLID GEOMETRY · MM</div>
     <div class="viewport-readout"><span>RENDER CORE <b>ACTIVE</b></span><span>PROJECTION <b>3D / PBR</b></span><span>SNAP <b>0.1 m</b></span></div>
     <div class="hand-cursor" id="handCursor"><i></i><span>HOLO POINTER</span></div>
     <div class="axis">X <span style="color:#ff8b8b">●</span> &nbsp; Y <span style="color:#8cffbd">●</span> &nbsp; Z <span style="color:#79baff">●</span></div>
@@ -101,276 +123,15 @@ button{letter-spacing:.04em}
     <h2 class="section-title">COMPONENT INSPECTOR</h2>
     <div class="transform-modes" aria-label="Transform mode"><button class="active" data-mode="translate">MOVE</button><button data-mode="rotate">ROTATE</button><button data-mode="scale">SCALE</button></div>
     <div id="inspector"><p class="muted">Select a component in the viewport or scene hierarchy to inspect its parameters.</p></div>
+    <div class="divider"></div>
+    <h2 class="section-title">FEATURE HISTORY <span id="cadFeatureCount">00</span></h2>
+    <div id="cadHistory"><p class="muted">No CAD features yet. Start with a base extrusion.</p></div>
+    <div class="cad-exports"><button id="cadUndo">UNDO FEATURE</button><button id="cadSave">SAVE CAD</button><button id="cadStep" class="cad-primary">EXPORT STEP</button><button id="cadStl">EXPORT STL</button></div>
+    <p class="hint">STEP preserves CAD geometry for further editing in compatible CAD software. This is a parametric feature workflow backed by OpenCascade.</p>
   </aside>
 </main>
-<footer class="bottom"><span>HOLO CORE // LOCAL SESSION</span><span id="footerState">0 COMPONENTS · UNSAVED</span><span>THREE.JS RENDERER</span></footer>
+<footer class="bottom"><span>HOLO CORE // LOCAL SESSION</span><span id="footerState">0 COMPONENTS · UNSAVED</span><span>OPEN CASCADE · THREE.JS</span></footer>
 </div>
-<script type="module">
-import * as THREE from "three";
-import { OrbitControls } from "three/addons/controls/OrbitControls.js";
-import { TransformControls } from "three/addons/controls/TransformControls.js";
-import { STLExporter } from "three/addons/exporters/STLExporter.js";
-import { createObject, updateTransform, getObjectDimensions, removeObject, serializeScene, deserializeScene } from "./src/scene-model.js";
-import { classifyHandGesture } from "./src/hand-gestures.js";
-
-const viewport=document.querySelector("#viewport");
-const scene=new THREE.Scene();
-scene.background=new THREE.Color("#07131e");
-const camera=new THREE.PerspectiveCamera(45,1,.1,1000);
-camera.position.set(8,7,10);
-const renderer=new THREE.WebGLRenderer({antialias:true,alpha:false});
-renderer.setPixelRatio(Math.min(devicePixelRatio,2));
-renderer.shadowMap.enabled=true;
-renderer.shadowMap.type=THREE.PCFSoftShadowMap;
-renderer.outputColorSpace=THREE.SRGBColorSpace;
-renderer.toneMapping=THREE.ACESFilmicToneMapping;
-renderer.toneMappingExposure=1.15;
-viewport.appendChild(renderer.domElement);
-const controls=new OrbitControls(camera,renderer.domElement);
-controls.enableDamping=true; controls.dampingFactor=.06; controls.minDistance=2.5; controls.maxDistance=32; controls.target.set(0,0.6,0);
-scene.add(new THREE.HemisphereLight(0xb9f3ff,0x142337,2.7));
-const key=new THREE.DirectionalLight(0xd7f7ff,3.6);key.position.set(5,9,6);key.castShadow=true;key.shadow.mapSize.set(1024,1024);scene.add(key);
-const rim=new THREE.PointLight(0x25ffd0,24,22);rim.position.set(-5,4,-4);scene.add(rim);
-const fill=new THREE.PointLight(0x268bff,16,24);fill.position.set(4,2,-5);scene.add(fill);
-const grid=new THREE.GridHelper(24,48,0x42c7df,0x1c5268);grid.position.y=-.015;grid.material.transparent=true;grid.material.opacity=.52;scene.add(grid);
-const axes=new THREE.AxesHelper(2.2);axes.position.set(-4.8,0,-4.8);scene.add(axes);
-const objects=[]; const meshes=new Map(); const edgeMaterials=new Map(); let selectedId=null; let dirty=false;
-const geometries={box:()=>new THREE.BoxGeometry(1,1,1),sphere:()=>new THREE.SphereGeometry(.65,32,24),cylinder:()=>new THREE.CylinderGeometry(.55,.55,1.2,32),cone:()=>new THREE.ConeGeometry(.65,1.3,32),torus:()=>new THREE.TorusGeometry(.55,.18,16,48)};
-const raycaster=new THREE.Raycaster(), pointer=new THREE.Vector2();
-const transformRig=new TransformControls(camera,renderer.domElement);
-transformRig.setSize(.82);scene.add(transformRig.getHelper());
-transformRig.addEventListener("dragging-changed",event=>{controls.enabled=!event.value;});
-transformRig.addEventListener("objectChange",()=>{
-  if(!selectedId)return;
-  const object=objects.find(item=>item.id===selectedId);const mesh=meshes.get(selectedId);
-  if(!object||!mesh)return;
-  object.transform.position=mesh.position.toArray();
-  object.transform.rotation=mesh.rotation.toArray().slice(0,3).map(value=>Number(THREE.MathUtils.radToDeg(value).toFixed(2)));
-  object.transform.scale=mesh.scale.toArray();
-  dirty=true;syncScene();
-});
-function material(color){return new THREE.MeshPhysicalMaterial({color,metalness:.34,roughness:.2,clearcoat:.9,clearcoatRoughness:.12,emissive:new THREE.Color(color).multiplyScalar(.16),emissiveIntensity:.65});}
-function makeMesh(object){
-  const geometry=geometries[object.type]();
-  const mesh=new THREE.Mesh(geometry,material(object.material?.color||"#35e0c1"));
-  mesh.userData.objectId=object.id;mesh.castShadow=true;mesh.receiveShadow=true;
-  mesh.position.set(...object.transform.position);mesh.rotation.set(...object.transform.rotation.map(v=>THREE.MathUtils.degToRad(v)));mesh.scale.set(...object.transform.scale);
-  const edges=new THREE.LineSegments(new THREE.EdgesGeometry(geometry,22),new THREE.LineBasicMaterial({color:0x9bf7ff,transparent:true,opacity:.48}));
-  edges.userData.isHoloEdge=true;mesh.add(edges);edgeMaterials.set(object.id,edges.material);
-  scene.add(mesh);meshes.set(object.id,mesh);return mesh;
-}
-function syncScene(){
-  document.querySelector("#objectCount").textContent=String(objects.length).padStart(2,"0");
-  document.querySelector("#footerState").textContent=`${objects.length} COMPONENTS · ${dirty?"UNSAVED":"SAVED"}`;
-  document.querySelector("#emptyState").style.display=objects.length?"none":"grid";
-  const list=document.querySelector("#sceneList");list.innerHTML="";
-  if(!objects.length){list.innerHTML='<p class="muted">No components instantiated.</p>';return;}
-  objects.forEach(o=>{const b=document.createElement("button");b.className="scene-row"+(o.id===selectedId?" selected":"");b.innerHTML=`<span class="dot"></span><span class="obj-name"></span><span>›</span>`;b.querySelector(".obj-name").textContent=o.name;b.addEventListener("click",()=>select(o.id));list.append(b);});
-}
-function markDirty(){dirty=true;syncScene();}
-function toast(message){const el=document.querySelector("#toast");el.textContent=message;el.classList.add("show");clearTimeout(toast.timer);toast.timer=setTimeout(()=>el.classList.remove("show"),1800);}
-function addObject(type){
-  const number=objects.filter(o=>o.type===type).length+1;
-  const names={box:"Cube",sphere:"Sphere",cylinder:"Cylinder",cone:"Cone",torus:"Torus"};
-  const object=createObject(`${names[type]} ${number}`,type,Date.now());
-  object.transform.position=[(objects.length%3-1)*1.7,0.7,Math.floor(objects.length/3)*1.7];
-  objects.push(object);makeMesh(object);select(object.id);markDirty();toast(`${object.name} instantiated`);
-}
-function select(id){
-  selectedId=id;const object=objects.find(o=>o.id===id);
-  if(object){transformRig.attach(meshes.get(id));}else{transformRig.detach();}
-  edgeMaterials.forEach((mat,key)=>{mat.opacity=key===id?.98:.48;mat.color.set(key===id?0xc7fdff:0x70eaff);});
-  syncScene();renderInspector(object);
-}
-function renderInspector(object){
- const root=document.querySelector("#inspector");root.innerHTML="";
- if(!object){root.innerHTML='<p class="muted">Select a component in the viewport or scene hierarchy to inspect its parameters.</p>';return;}
- const name=document.createElement("div");name.className="field";name.innerHTML='<label>COMPONENT DESIGNATION</label><input type="text" id="objectName" maxlength="36">';name.querySelector("input").value=object.name;root.append(name);
- name.querySelector("input").addEventListener("change",e=>{object.name=e.target.value.trim()||"Unnamed component";markDirty();syncScene();});
- const type=document.createElement("p");type.className="muted";type.textContent=`SOLID // ${object.type.toUpperCase()} · WORLD UNITS`;root.append(type);
- const dims=getObjectDimensions(object);const dimensionField=document.createElement("div");dimensionField.className="field";dimensionField.innerHTML='<label>BOUNDING DIMENSIONS · M</label><div class="dimension-readout"><span><small>WIDTH X</small>'+dims[0].toFixed(2)+'</span><span><small>HEIGHT Y</small>'+dims[1].toFixed(2)+'</span><span><small>DEPTH Z</small>'+dims[2].toFixed(2)+'</span></div>';root.append(dimensionField);
- for(const [property,label] of [["position","POSITION"],["rotation","ROTATION · DEG"],["scale","SCALE"]]){
-   const wrap=document.createElement("div");wrap.className="field";const title=document.createElement("label");title.textContent=label;wrap.append(title);
-   const row=document.createElement("div");row.className="triple";
-   ["X","Y","Z"].forEach((axis,i)=>{const input=document.createElement("input");input.type="number";input.step=property==="rotation"?"5":".1";input.setAttribute("aria-label",`${label} ${axis}`);input.value=Number(object.transform[property][i].toFixed(2));input.addEventListener("change",()=>{const values=[...object.transform[property]];values[i]=Number(input.value);try{const next=updateTransform(object,property,values);Object.assign(object,next);applyTransform(object);markDirty();}catch(error){toast(error.message);input.value=object.transform[property][i];}});row.append(input);});
-   wrap.append(row);root.append(wrap);
- }
- const color=document.createElement("div");color.className="field";color.innerHTML='<label>MATERIAL / EMISSION</label><input type="color" id="objectColor">';color.querySelector("input").value=object.material.color;root.append(color);
- color.querySelector("input").addEventListener("input",e=>{object.material.color=e.target.value;meshes.get(object.id).material.color.set(e.target.value);meshes.get(object.id).material.emissive.set(e.target.value);markDirty();});
- const del=document.createElement("button");del.className="danger";del.style.width="100%";del.textContent="REMOVE COMPONENT";del.addEventListener("click",()=>deleteObject(object.id));root.append(del);
-}
-function applyTransform(object){const m=meshes.get(object.id);m.position.set(...object.transform.position);m.rotation.set(...object.transform.rotation.map(v=>THREE.MathUtils.degToRad(v)));m.scale.set(...object.transform.scale);if(selectedId===object.id)renderInspector(object);}
-function deleteObject(id){const index=objects.findIndex(o=>o.id===id);if(index<0)return;if(selectedId===id)transformRig.detach();objects.splice(index,1);const mesh=meshes.get(id);scene.remove(mesh);mesh.geometry.dispose();mesh.material.dispose();edgeMaterials.get(id)?.dispose();edgeMaterials.delete(id);meshes.delete(id);selectedId=null;renderInspector(null);markDirty();toast("Component removed");}
-renderer.domElement.addEventListener("pointerdown",event=>{const rect=renderer.domElement.getBoundingClientRect();pointer.x=((event.clientX-rect.left)/rect.width)*2-1;pointer.y=-((event.clientY-rect.top)/rect.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([...meshes.values()]);if(hits.length)select(hits[0].object.userData.objectId);});
-function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
-new ResizeObserver(resize).observe(viewport);resize();
-function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
-function fitView(){
-  if(!meshes.size){camera.position.set(8,7,10);controls.target.set(0,.6,0);controls.update();return;}
-  const bounds=new THREE.Box3();meshes.forEach(mesh=>bounds.expandByObject(mesh));
-  const center=bounds.getCenter(new THREE.Vector3());const size=bounds.getSize(new THREE.Vector3());
-  const distance=Math.max(size.x,size.y,size.z)*2.2+2;
-  camera.position.copy(center).add(new THREE.Vector3(distance*.85,distance*.7,distance));
-  controls.target.copy(center);controls.update();
-}
-document.querySelector("#viewBtn").addEventListener("click",fitView);
-document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{
-  transformRig.setMode(button.dataset.mode);document.querySelectorAll("[data-mode]").forEach(item=>item.classList.toggle("active",item===button));
-  toast(`${button.dataset.mode.toUpperCase()} MODE`);
-}));
-function loadDemoAssembly(){
-  if(objects.length&&!confirm("Add the holographic assembly to the current scene?"))return;
-  const specs=[
-    ["Reactor Core","sphere",[0,1.05,0],[1.05,1.05,1.05],"#32dfff"],
-    ["Containment Ring","torus",[0,1.05,0],[1.55,1.55,1.55],"#55ffd0"],
-    ["Power Cell A","cylinder",[-2.05,.75,0],[.65,1.5,.65],"#ffb45e"],
-    ["Power Cell B","cylinder",[2.05,.75,0],[.65,1.5,.65],"#ffb45e"],
-    ["Base Platform","box",[0,.12,0],[4.8,.24,2.4],"#397caa"]
-  ];
-  specs.forEach(([name,type,position,scale,color])=>{
-    const object=createObject(name,type,Date.now()+Math.floor(Math.random()*100000));
-    object.transform.position=position;object.transform.scale=scale;object.material.color=color;
-    objects.push(object);makeMesh(object);
-  });
-  select(objects[0].id);markDirty();fitView();toast("HOLOGRAPHIC ASSEMBLY LOADED");
-}
-document.querySelector("#demoBtn").addEventListener("click",loadDemoAssembly);
-document.querySelector("#stlBtn").addEventListener("click",()=>{
-  if(!objects.length){toast("Add a solid before exporting STL");return;}
-  const root=new THREE.Group();const selected=selectedId? [meshes.get(selectedId)]:[...meshes.values()];
-  selected.forEach(mesh=>root.add(mesh.clone()));root.updateMatrixWorld(true);
-  const data=new STLExporter().parse(root,{binary:true});
-  const blob=new Blob([data],{type:"model/stl"});const url=URL.createObjectURL(blob);const link=document.createElement("a");link.href=url;link.download=selectedId?"holo-component.stl":"holo-assembly.stl";link.click();URL.revokeObjectURL(url);
-  toast(selectedId?"Selected solid exported as STL":"Assembly exported as STL");
-});
-document.querySelectorAll("[data-add]").forEach(b=>b.addEventListener("click",()=>addObject(b.dataset.add)));
-document.querySelector("#clearBtn").addEventListener("click",()=>{if(!objects.length)return;if(!confirm("Clear every component from this workspace?"))return;[...objects].forEach(o=>deleteObject(o.id));toast("Workspace cleared");});
-document.querySelector("#saveBtn").addEventListener("click",()=>{localStorage.setItem("project-holo-scene",serializeScene(objects));dirty=false;syncScene();toast("Scene saved in this browser");});
-function downloadScene(){const blob=new Blob([serializeScene(objects)],{type:"application/json"});const url=URL.createObjectURL(blob);const a=document.createElement("a");a.href=url;a.download="holo-scene.json";a.click();URL.revokeObjectURL(url);toast("Scene exported");}
-document.querySelector("#exportBtn").addEventListener("click",downloadScene);
-document.querySelector("#importBtn").addEventListener("click",()=>document.querySelector("#fileInput").click());
-document.querySelector("#fileInput").addEventListener("change",async e=>{const file=e.target.files[0];if(!file)return;try{const incoming=deserializeScene(await file.text());[...objects].forEach(o=>{scene.remove(meshes.get(o.id));meshes.get(o.id).geometry.dispose();meshes.get(o.id).material.dispose();meshes.delete(o.id);});objects.splice(0,objects.length,...incoming);objects.forEach(makeMesh);selectedId=null;renderInspector(null);dirty=true;syncScene();toast("Scene imported");}catch(error){toast(error.message);}e.target.value="";});
-document.querySelector("#addMobile").addEventListener("click",()=>{const types=["box","sphere","cylinder","cone","torus"];addObject(types[objects.length%types.length]);});
-document.querySelector("#inspectMobile").addEventListener("click",()=>toast(selectedId?"Select properties in the desktop inspector":"Select a component first"));
-// Hand tracking: MediaPipe runs locally in this browser tab; camera frames are not uploaded.
-const handToggle=document.querySelector("#handToggle");
-const handStatus=document.querySelector("#handStatus");
-const handVideo=document.querySelector("#handVideo");
-let handLandmarker=null, cameraStream=null, handActive=false, handFrame=null;
-let wasPinching=false, dragPlane=null, dragOffset=new THREE.Vector3();
-const handCursor=document.querySelector("#handCursor");
-let lastHandDetection=0;
-function setHandStatus(message){handStatus.textContent=message;}
-function handPointerToRay(landmark){
-  // Mirror the webcam preview so the hand behaves like a mirror.
-  pointer.x=(1-landmark.x)*2-1;
-  pointer.y=-(landmark.y*2-1);
-  raycaster.setFromCamera(pointer,camera);
-}
-function startObjectDrag(landmark){
-  handPointerToRay(landmark);
-  const hits=raycaster.intersectObjects([...meshes.values()]);
-  if(!hits.length)return false;
-  const mesh=hits[0].object;
-  select(mesh.userData.objectId);
-  dragPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(
-    camera.getWorldDirection(new THREE.Vector3()).normalize(), mesh.position.clone()
-  );
-  const intersection=new THREE.Vector3();
-  if(!raycaster.ray.intersectPlane(dragPlane,intersection))return false;
-  dragOffset.copy(mesh.position).sub(intersection);
-  controls.enabled=false;
-  return true;
-}
-function moveDraggedObject(landmark){
-  if(!selectedId||!dragPlane)return;
-  handPointerToRay(landmark);
-  const intersection=new THREE.Vector3();
-  if(!raycaster.ray.intersectPlane(dragPlane,intersection))return;
-  const mesh=meshes.get(selectedId);
-  const object=objects.find(item=>item.id===selectedId);
-  if(!mesh||!object)return;
-  mesh.position.copy(intersection.add(dragOffset));
-  object.transform.position=[mesh.position.x,mesh.position.y,mesh.position.z];
-  markDirty();
-  renderInspector(object);
-}
-function stopObjectDrag(){
-  dragPlane=null;wasPinching=false;controls.enabled=true;
-}
-async function toggleHandTracking(){
-  if(handActive){stopHandTracking();return;}
-  if(!navigator.mediaDevices?.getUserMedia){
-    setHandStatus("Camera access requires HTTPS or localhost in a supported browser.");return;
-  }
-  handToggle.disabled=true;setHandStatus("Requesting camera permission…");
-  try{
-    const vision=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");
-    const fileset=await vision.FilesetResolver.forVisionTasks(
-      "https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm"
-    );
-    handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{
-      baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},
-      runningMode:"VIDEO",numHands:1
-    });
-    cameraStream=await navigator.mediaDevices.getUserMedia({
-      video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false
-    });
-    handVideo.srcObject=cameraStream;
-    await handVideo.play();
-    handVideo.classList.add("active");handActive=true;
-    handToggle.textContent="DISABLE HAND TRACKING";
-    setHandStatus("Active · Pinch thumb + index to grab an object.");
-    handLoop();
-  }catch(error){
-    stopHandTracking();
-    setHandStatus(`Could not start: ${error.message||"camera or model unavailable"}`);
-  }finally{handToggle.disabled=false;}
-}
-function handLoop(){
-  if(!handActive)return;
-  const now=performance.now();
-  if(handVideo.readyState>=2 && now-lastHandDetection>30){
-    lastHandDetection=now;
-    const result=handLandmarker.detectForVideo(handVideo,now);
-    const landmarks=result.landmarks?.[0];
-    if(landmarks){
-      const index=landmarks[8];
-      const gesture=classifyHandGesture(landmarks).gesture;
-      const rect=viewport.getBoundingClientRect();
-      handCursor.style.left=`${Math.max(0,Math.min(rect.width,(1-index.x)*rect.width))}px`;
-      handCursor.style.top=`${Math.max(0,Math.min(rect.height,index.y*rect.height))}px`;
-      handCursor.classList.add("visible");
-      const pinch=gesture==="pinch";
-      if(pinch&&!wasPinching){
-        wasPinching=startObjectDrag(index);
-        if(wasPinching)setHandStatus("Pinching · Move your hand to reposition the selected component.");
-      }else if(pinch&&wasPinching){
-        moveDraggedObject(index);
-      }else if(!pinch&&wasPinching){
-        stopObjectDrag();setHandStatus("Released · Pinch another component to move it.");
-      }else{
-        handPointerToRay(index);
-        setHandStatus("Hand detected · Pinch thumb + index to grab a solid.");
-      }
-    }else{handCursor.classList.remove("visible");if(wasPinching){stopObjectDrag();setHandStatus("Hand lost · Object released.");}}
-  }
-  handFrame=requestAnimationFrame(handLoop);
-}
-function stopHandTracking(){
-  handActive=false;handCursor.classList.remove("visible");
-  if(handFrame)cancelAnimationFrame(handFrame);
-  stopObjectDrag();
-  if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());
-  cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");
-  if(handLandmarker){handLandmarker.close();handLandmarker=null;}
-  handToggle.textContent="ACTIVATE HAND TRACKING";
-  setHandStatus("Camera off · Processing stays on this device.");
-}
-handToggle.addEventListener("click",toggleHandTracking);
-window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(track=>track.stop());});
-try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
-syncScene();
-</script>
+<script type="module" src="/src/main.js"></script>
 </body>
 </html>
