@@ -51,3 +51,15 @@ npm test
 ## Status / limits
 
 In development. This is an engineering workbench foundation, **not a precision CAD system**: dimensions are arbitrary scene units, and there is no constraint solver, parametric feature tree, physics engine, or manufacturing export yet. Hand tracking is an experimental interaction prototype, not a precision input device — use the mouse for accurate positioning.
+
+
+## What makes Holo different
+
+Holo is being developed as a **gesture-first spatial CAD workbench**, rather than a conventional browser shape builder:
+
+- **Three ways to create:** dimension-driven parametric CAD, visual code blocks, and quick 3D primitives.
+- **Spatial interaction:** a live hand skeleton, fingertip cursor, and pinch-to-grab interaction make hand tracking visible and understandable.
+- **Engineering output:** the parametric workflow is backed by OpenCascade and supports STEP/STL export.
+- **Local-first experimentation:** camera landmarks are processed in the browser; the hand-tracking workflow does not upload camera footage to an application server.
+
+The intended product direction is to let a maker move fluidly between precise dimensions, programmable construction, and direct spatial manipulation. Holo should feel like a new interaction model for CAD, not a Tinkercad reskin.
