@@ -13,7 +13,7 @@ function numeric(value, key, blockIndex, variables) {
     if (match) {
       if (!(match[1] in variables)) throw new Error("Block " + (blockIndex + 1) + ": variable $" + match[1] + " is not defined.");
       const base = Number(variables[match[1]]);
-      const operand = match[3] === undefined ? null : Number(match[3]);
+      const operandToken = match[3];\n      const operand = operandToken === undefined ? null : operandToken.startsWith("$") ? (operandToken.slice(1) in variables ? Number(variables[operandToken.slice(1)]) : NaN) : Number(operandToken);\n      if (operandToken !== undefined && !Number.isFinite(operand)) throw new Error("Block " + (blockIndex + 1) + ": variable in " + key + " is not defined.");
       const value = match[2] === "+" ? base + operand : match[2] === "-" ? base - operand : match[2] === "*" ? base * operand : match[2] === "/" ? base / operand : base;
       if (!Number.isFinite(value)) throw new Error("Block " + (blockIndex + 1) + ": " + key + " must resolve to a finite number.");
       return value;
