@@ -118,7 +118,7 @@ test("supports the complete Tinkercad-style Modify command set", () => {
   assert.equal(result[0].scaleZ,6);
   assert.equal(result[0].color,"#ff8800");
 });
-test("copy duplicates the previous object as an additive solid", () => {
+test("copy creates a separate independent object", () => {
   const result = compileCodeblocks([
     {type:"base",profile:"circle",diameter:10,height:5},
     {type:"move",x:12,y:0,z:0},
@@ -192,4 +192,5 @@ test("copy duplicates the entire selected object feature history",()=>{
   assert.equal(result.scene.objects[1].features[1].type,"boss");
   assert.equal(result.scene.objects[1].features[0].x,50);
   assert.equal(result.scene.objects[1].features[1].x,55);
+  assert.equal(new Set(result.scene.objects[1].features.map(feature=>feature.id)).size,2);
 });
