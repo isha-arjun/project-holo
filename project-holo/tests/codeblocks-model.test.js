@@ -102,6 +102,8 @@ test("supports the complete Tinkercad-style Modify command set", () => {
     {type:"set-color-rgb",r:100,g:20,b:0},
     {type:"set-color-hsb",h:180,s:50,b:75},
     {type:"set-color",color:"#ff8800"},
+    {type:"new-solid",profile:"circle",diameter:8,height:10,x:30},
+    {type:"select-all"},
     {type:"create-group"}
   ]);
   assert.equal(result[0].x,10);
@@ -139,4 +141,40 @@ test("position and size reporters return object measurements", () => {
   assert.equal(result[0].z,9);
   assert.equal(result.reporters.position_x_min, -3);
   assert.equal(result.reporters.size_x,20);
+});
+
+test("compiles independent solids and hole tools into a grouped scene",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:40,depth:30,height:10},
+    {type:"new-solid",profile:"circle",diameter:8,height:12,x:20},
+    {type:"new-hole",profile:"circle",diameter:4,height:20,x:20,z:-2},
+    {type:"select-all"},
+    {type:"group"}
+  ]);
+  assert.equal(result.scene.objects.length,3);
+  assert.equal(result.scene.objects[2].mode,"hole");
+  assert.equal(new Set(result.scene.objects.map(o=>o.groupId)).size,1);
+});
+test("selects, hides, shows, changes mode and deletes independent objects",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:40,depth:30,height:10},
+    {type:"new-solid",profile:"circle",diameter:8,height:12,x:20},
+    {type:"select-object",objectId:"object-2"},
+    {type:"hide"},
+    {type:"show"},
+    {type:"set-mode",mode:"hole"},
+    {type:"delete-object"}
+  ]);
+  assert.equal(result.scene.objects.length,1);
+  assert.equal(result.scene.objects[0].id,"object-1");
+});
+test("groups and ungroups only the selected objects",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:40,depth:30,height:10},
+    {type:"new-solid",profile:"circle",diameter:8,height:12,x:20},
+    {type:"select-all"},
+    {type:"group"},
+    {type:"ungroup"}
+  ]);
+  assert.equal(result.scene.objects.every(o=>o.groupId===null),true);
 });
