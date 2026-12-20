@@ -105,7 +105,7 @@ export function compileCodeblocks(blocks) {
       if (["base","boss","pocket","new-solid","new-hole"].includes(block.type)) {
         const profile = block.profile === "circle" ? "circle" : "rectangle";
         const isNewObject = ["base","new-solid","new-hole"].includes(block.type);
-        if (!isNewObject && !activeObjectId) throw new Error("Block " + (index + 1) + ": create or select an object first.");
+        if (!isNewObject && !activeObjectId) throw new Error("Block " + (index + 1) + ": the first feature must be a base extrusion; create a base solid first.");
         const feature = { ...common, type: block.type === "boss" ? "boss" : block.type === "pocket" ? "cut" : "extrude",
           profile, height: n("height", 10), x: n("x", 0), y: n("y", 0), z: n("z", 0),
           rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1,
