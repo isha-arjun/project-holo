@@ -281,3 +281,30 @@ test("COPY duplicates every selected object as a separate selected copy",()=>{
   assert.equal(result.scene.objects[3].position.x,80);
   assert.equal(result.scene.objects[2].groupId,result.scene.objects[3].groupId);
 });
+
+
+test("MOVE applies the same offset to every selected object without changing their spacing",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"new-solid",profile:"circle",diameter:6,height:4,x:30},
+    {type:"select-all"},
+    {type:"move",x:5,y:-2,z:1}
+  ]);
+  assert.deepEqual(result.scene.objects.map(object=>object.position),[
+    {x:5,y:-2,z:1},
+    {x:35,y:-2,z:1}
+  ]);
+});
+
+test("RGB and HSB color blocks convert their values into object colors",()=>{
+  const rgb=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"set-color-rgb",r:255,g:128,b:0}
+  ]);
+  assert.equal(rgb.scene.objects[0].color,"#ff8000");
+  const hsb=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"set-color-hsb",h:120,s:100,b:50}
+  ]);
+  assert.equal(hsb.scene.objects[0].color,"#008000");
+});
