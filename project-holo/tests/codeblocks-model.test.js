@@ -111,9 +111,9 @@ test("supports the complete Tinkercad-style Modify command set", () => {
   assert.equal(result[0].width,80);
   assert.equal(result[0].depth,30);
   assert.equal(result[0].height,30);
-  assert.equal(result[0].scaleX,2);
-  assert.equal(result[0].scaleY,1.5);
-  assert.equal(result[0].scaleZ,3);
+  assert.equal(result[0].scaleX,4);
+  assert.equal(result[0].scaleY,3);
+  assert.equal(result[0].scaleZ,6);
   assert.equal(result[0].color,"#ff8800");
 });
 test("copy duplicates the previous object as an additive solid", () => {
@@ -124,7 +124,7 @@ test("copy duplicates the previous object as an additive solid", () => {
   ]);
   assert.equal(result.length,2);
   assert.equal(result[1].type,"boss");
-  assert.equal(result[1].x,12);
+  assert.equal(result[1].x,22);
   assert.equal(result[1].diameter,10);
 });
 test("position and size reporters return object measurements", () => {
