@@ -48,9 +48,20 @@ test("supports nested loops and limits loop expansion", () => {
     {type:"repeat-end"},{type:"repeat-end"}
   ]);
   assert.equal(result.length,5);
-  assert.throws(()=>compileCodeblocks([{type:"base",width:20,depth:20,height:5},{type:"repeat-start",count:100,indexVar:"i"},{type:"boss",profile:"circle",diameter:2,height:2,z:5},{type:"repeat-end"}]),/too many generated features/);
+  assert.throws(()=>compileCodeblocks([{type:"base",width:20,depth:20,height:5},{type:"repeat-start",count:5,indexVar:"i"},{type:"repeat-start",count:50,indexVar:"j"},{type:"boss",profile:"circle",diameter:2,height:2,z:5},{type:"repeat-end"},{type:"repeat-end"}]),/too many generated features/);
 });
 test("rejects unmatched repeat blocks and invalid variable names", () => {
   assert.throws(()=>compileCodeblocks([{type:"base",width:20,depth:20,height:5},{type:"repeat-start",count:2}]),/missing REPEAT END/);
   assert.throws(()=>compileCodeblocks([{type:"setvar",name:"bad name",value:2},{type:"base",width:20,depth:20,height:5}]),/valid variable name/);
+});
+
+test("supports expressions that combine a loop index and a named variable", () => {
+  const result = compileCodeblocks([
+    {type:"setvar",name:"spacing",value:14},
+    {type:"base",width:60,depth:40,height:8},
+    {type:"repeat-start",count:2,indexVar:"i"},
+    {type:"boss",profile:"circle",diameter:5,height:2,x:"$i * $spacing",z:8},
+    {type:"repeat-end"}
+  ]);
+  assert.deepEqual(result.slice(1).map(feature=>feature.x),[14,28]);
 });
