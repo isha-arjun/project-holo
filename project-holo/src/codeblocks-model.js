@@ -159,7 +159,7 @@ export function compileCodeblocks(blocks) {
         const original = features[lastCreated], source=scene.objects.find(object=>object.id===original.objectId);
         if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
         const objectId="object-"+(++objectCount);
-        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), objectId, name: (original.name || "Shape") + " Copy", type: "boss",
+        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), objectId, name: (original.name || "Shape") + " Copy", type: "extrude",
           x: original.x + n("offsetX", 10), y: original.y + n("offsetY", 0), z: original.z + n("offsetZ", 0) };
         addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:null,features:[{...duplicate,type:"extrude"}],
           position:{x:duplicate.x,y:duplicate.y,z:duplicate.z}});
