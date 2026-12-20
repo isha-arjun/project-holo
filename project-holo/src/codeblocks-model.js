@@ -160,8 +160,8 @@ export function compileCodeblocks(blocks) {
         if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
         const objectId="object-"+(++objectCount),dx=n("offsetX",10),dy=n("offsetY",0),dz=n("offsetZ",0);
         const sourceFeatures=features.filter(feature=>feature.objectId===source.id);
-        const duplicates=sourceFeatures.map(feature=>{
-          const clone={...feature,id:"codeblock-"+(features.length+1),objectId,name:(feature.name||source.name)+" Copy"};
+        const duplicates=sourceFeatures.map((feature,copyIndex)=>{
+          const clone={...feature,id:"codeblock-"+(features.length+copyIndex+1),objectId,name:(feature.name||source.name)+" Copy"};
           if(Number.isFinite(feature.x))clone.x=feature.x+dx;
           if(Number.isFinite(feature.y))clone.y=feature.y+dy;
           if(Number.isFinite(feature.z))clone.z=feature.z+dz;
