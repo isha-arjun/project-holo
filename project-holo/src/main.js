@@ -242,15 +242,45 @@ syncScene();
   setvar:{title:"SET VARIABLE",fields:[["name","Variable name","text","radius"],["value","Numeric value","text","2"]]}
  };
  const stack=modal.querySelector("#cbStack"),status=modal.querySelector("#cbStatus"),preview=modal.querySelector("#cbPreview");
+ let previewTimer=null,previewRevision=0,previewBusy=false,pendingPreview=null,cadPreview=null;
  const persist=()=>{try{localStorage.setItem("project-holo-codeblocks",JSON.stringify(blocks));}catch{}};
+ function disposePreview(){
+  if(cadPreview){cadGroup.remove(cadPreview);cadPreview.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material.dispose();}});cadPreview=null;}
+  if(cadBody)cadBody.visible=true;
+ }
+ function clearPreview(){
+  previewRevision++;clearTimeout(previewTimer);pendingPreview=null;disposePreview();
+ }
+ async function renderPreviewGeometry(features,revision){
+  if(previewBusy){pendingPreview={features,revision};return;}
+  previewBusy=true;
+  try{
+   const result=await cad.meshCAD(features);
+   if(revision===previewRevision&&modal.classList.contains("open")){
+    disposePreview();const next=meshCAD(result);
+    next.traverse(n=>{if(n.isMesh){n.material=n.material.clone();n.material.transparent=true;n.material.opacity=.3;n.material.depthWrite=false;}else if(n.isLineSegments&&n.material){n.material=n.material.clone();n.material.opacity=.82;}});
+    cadPreview=next;cadGroup.add(cadPreview);if(cadBody)cadBody.visible=false;
+    preview.textContent+="\nGEOMETRY     LIVE PREVIEW READY";
+   }
+  }catch(e){if(revision===previewRevision)preview.textContent+="\nPREVIEW      "+(e?.message||"Geometry preview unavailable");}
+  finally{
+   previewBusy=false;
+   if(pendingPreview){const next=pendingPreview;pendingPreview=null;if(next.revision===previewRevision)renderPreviewGeometry(next.features,next.revision);}
+  }
+ }
+ function schedulePreview(features){
+  const revision=++previewRevision;clearTimeout(previewTimer);
+  previewTimer=setTimeout(()=>renderPreviewGeometry(features,revision),700);
+ }
  function updatePreview(){
-  if(!blocks.length){status.textContent="READY · ADD A BASE SOLID";preview.textContent="Add a BASE SOLID to begin.";status.className="cb-muted";return;}
+  if(!blocks.length){clearPreview();status.textContent="READY · ADD A BASE SOLID";preview.textContent="Add a BASE SOLID to begin.";status.className="cb-muted";return;}
   try{
    const compiled=compileCodeblocks(blocks),loops=blocks.filter(b=>b.type==="repeat-start").length;
    status.textContent="PROGRAM VALID · "+compiled.length+" GENERATED CAD FEATURES";status.className="cb-muted cb-good";
    preview.textContent="BLOCKS       "+blocks.length+"\nCAD FEATURES "+compiled.length+"\nLOOPS        "+loops+"\nSTATUS       READY TO RUN";
+   if(modal.classList.contains("open"))schedulePreview(compiled);
   }catch(e){
-   status.textContent="NEEDS ATTENTION · "+e.message;status.className="cb-muted cb-bad";
+   clearPreview();status.textContent="NEEDS ATTENTION · "+e.message;status.className="cb-muted cb-bad";
    const structure=inspectCodeblockStructure(blocks);
    preview.textContent="BLOCKS       "+blocks.length+"\nLOOPS        "+blocks.filter(b=>b.type==="repeat-start").length+"\nISSUE        "+e.message;
    if(structure.errors.length)preview.textContent+="\nLOOP ERRORS  "+structure.errors.length;
@@ -334,7 +364,7 @@ syncScene();
    else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";status.className="cb-muted cb-bad";}
   }catch(e){status.textContent="PROGRAM ERROR · "+e.message;status.className="cb-muted cb-bad";}
  });
- modal.querySelector("#cbClose").addEventListener("click",()=>modal.classList.remove("open"));
+ modal.querySelector("#cbClose").addEventListener("click",()=>{modal.classList.remove("open");clearPreview();});
  modal.querySelector("#cbClear").addEventListener("click",()=>{if(blocks.length&&!confirm("Clear the visual program?"))return;blocks.splice(0);insertAt=0;render();status.textContent="PROGRAM CLEARED";});
  modal.querySelector("#cbExample").addEventListener("click",()=>{
   blocks.splice(0,blocks.length,
@@ -346,7 +376,7 @@ syncScene();
    {id:++serial,type:"fillet",radius:"1"}
   );insertAt=4;render();
  });
- const open=document.createElement("button");open.id="codeblocksBtn";open.textContent="CODEBLOCKS";document.querySelector(".top-actions").prepend(open);open.addEventListener("click",()=>modal.classList.add("open"));
+ const open=document.createElement("button");open.id="codeblocksBtn";open.textContent="CODEBLOCKS";document.querySelector(".top-actions").prepend(open);open.addEventListener("click",()=>{modal.classList.add("open");updatePreview();});
  modal.addEventListener("keydown",e=>{if(e.key==="Escape")modal.classList.remove("open");});
  try{const saved=JSON.parse(localStorage.getItem("project-holo-codeblocks")||"[]");if(Array.isArray(saved)&&saved.length&&saved.every(b=>b&&specs[b.type])){blocks.push(...saved);serial=saved.reduce((max,b)=>Math.max(max,Number(b.id)||0),0);insertAt=blocks.length;}}catch{}
  render();
