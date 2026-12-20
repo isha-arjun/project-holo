@@ -6,7 +6,7 @@ import { wrap } from "comlink";
 import CADWorker from "./cad.worker.js?worker";
 import { createObject,updateTransform,getObjectDimensions,serializeScene,deserializeScene } from "./scene-model.js";
 import { classifyHandGesture } from "./hand-gestures.js";
-import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";
+import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";\nimport { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
 import { compileCodeblocks, inspectCodeblockStructure } from "./codeblocks-model.js";
 
 const cad=wrap(new CADWorker()),cadFeatures=[];
@@ -121,12 +121,17 @@ function renderHistory(){
 }
 function disposeCAD(){if(!cadBody)return;cadGroup.remove(cadBody);cadBody.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material){if(Array.isArray(n.material))n.material.forEach(m=>m.dispose());else n.material.dispose();}});cadBody=null;}
 function meshCAD(result){
-  const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(result.faces.vertices,3));g.setIndex(result.faces.triangles);
-  if(result.faces.normals?.length)g.setAttribute("normal",new THREE.Float32BufferAttribute(result.faces.normals,3));else g.computeVertexNormals();g.computeBoundingSphere();
-  const solid=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:result.color||0x8adce8,metalness:.62,roughness:.24,clearcoat:1,emissive:0x063c50,emissiveIntensity:.35,side:THREE.DoubleSide}));
-  const eg=new THREE.BufferGeometry();eg.setAttribute("position",new THREE.Float32BufferAttribute(result.edges.lines,3));
-  const lines=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:0x75f5ff,transparent:true,opacity:.88}));
-  const group=new THREE.Group();group.add(solid,lines);return group;
+  const root=new THREE.Group(),items=result.items||[result];
+  for(const item of items){
+    const g=new THREE.BufferGeometry();g.setAttribute("position",new THREE.Float32BufferAttribute(item.faces.vertices,3));g.setIndex(item.faces.triangles);
+    if(item.faces.normals?.length)g.setAttribute("normal",new THREE.Float32BufferAttribute(item.faces.normals,3));else g.computeVertexNormals();g.computeBoundingSphere();
+    const isHole=item.mode==="hole";
+    const solid=new THREE.Mesh(g,new THREE.MeshPhysicalMaterial({color:item.color||0x8adce8,metalness:.62,roughness:.24,clearcoat:1,emissive:0x063c50,emissiveIntensity:.35,side:THREE.DoubleSide,transparent:isHole,opacity:isHole?.24:1,depthWrite:!isHole,wireframe:isHole}));
+    const eg=new THREE.BufferGeometry();eg.setAttribute("position",new THREE.Float32BufferAttribute(item.edges.lines,3));
+    const lines=new THREE.LineSegments(eg,new THREE.LineBasicMaterial({color:isHole?0xffb45e:0x75f5ff,transparent:true,opacity:isHole?.35:.88}));
+    const group=new THREE.Group();group.name=item.name||item.id||"CAD Object";group.userData.objectIds=item.objectIds||[item.id].filter(Boolean);group.userData.mode=item.mode||"solid";group.add(solid,lines);root.add(group);
+  }
+  return root;
 }
 async function rebuildCAD(rollback=false){
   if(!cadFeatures.length){disposeCAD();renderHistory();return true;}
@@ -142,7 +147,7 @@ async function addFeature(type){
   if(type!=="extrude"&&!cadFeatures.length){toast("Create a base extrusion first.");return;}
   if(type==="cut"&&v.profile!=="circle"){v.profile="circle";v.diameter=num("cadDiameter",8);v.height=Math.max(v.height,(cadFeatures[0]?.height||8)+2);v.z=-1;}
   if(type==="fillet"||type==="chamfer"){v.radius=num("cadRadius",1.5);["profile","width","depth","diameter","height","x","y","z"].forEach(k=>delete v[k]);}
-  cadFeatures.push(createFeature(type,v));renderHistory();await rebuildCAD(true);
+  cadSceneState=null;cadFeatures.push(createFeature(type,v));renderHistory();await rebuildCAD(true);
 }
 document.querySelector("#cadExtrude").addEventListener("click",()=>addFeature("extrude"));
 document.querySelector("#cadBoss").addEventListener("click",()=>{const v=readProfile();if(v.z===0){v.z=cadFeatures[0]?.height||8;document.querySelector("#cadZ").value=v.z;}addFeature("boss");});
@@ -151,8 +156,8 @@ document.querySelector("#cadFillet").addEventListener("click",()=>addFeature("fi
 document.querySelector("#cadChamfer").addEventListener("click",()=>addFeature("chamfer"));
 document.querySelector("#cadUndo").addEventListener("click",async()=>{if(!cadFeatures.length)return;cadFeatures.pop();if(!cadFeatures.length){disposeCAD();renderHistory();status("FEATURE HISTORY CLEARED");return;}await rebuildCAD();});
 document.querySelector("#cadSave").addEventListener("click",()=>{if(!cadFeatures.length){toast("No CAD model to save");return;}localStorage.setItem("project-holo-cad",serializeCADDocument(cadFeatures));status("PARAMETRIC FEATURE HISTORY SAVED IN THIS BROWSER");toast("CAD history saved");});
-document.querySelector("#cadStep").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{status("WRITING STEP B-REP…");downloadBlob(await cad.exportSTEP(cadFeatures),"project-holo-model.step");status("STEP B-REP EXPORTED · READY FOR A CAD APPLICATION");}catch(e){status("STEP EXPORT FAILED · "+e.message);}});
-document.querySelector("#cadStl").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{downloadBlob(await cad.exportSTL(cadFeatures),"project-holo-model.stl");status("MESH EXPORTED AS STL");}catch(e){status("STL EXPORT FAILED · "+e.message);}});
+document.querySelector("#cadStep").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{status("WRITING STEP B-REP…");downloadBlob(cadSceneState?await cad.exportSceneSTEP(cadSceneState):await cad.exportSTEP(cadFeatures),"project-holo-model.step");status("STEP B-REP EXPORTED · READY FOR A CAD APPLICATION");}catch(e){status("STEP EXPORT FAILED · "+e.message);}});
+document.querySelector("#cadStl").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{downloadBlob(cadSceneState?await cad.exportSceneSTL(cadSceneState):await cad.exportSTL(cadFeatures),"project-holo-model.stl");status("MESH EXPORTED AS STL");}catch(e){status("STL EXPORT FAILED · "+e.message);}});
 document.querySelector("#stlBtn").addEventListener("click",async()=>{if(cadFeatures.length){try{downloadBlob(await cad.exportSTL(cadFeatures),"project-holo-model.stl");return;}catch(e){toast("STL export failed: "+e.message);return;}}if(!objects.length){toast("Add a solid before exporting STL");return;}const root=new THREE.Group();const selected=selectedId?[meshes.get(selectedId)]:[...meshes.values()];selected.forEach(m=>root.add(m.clone()));root.updateMatrixWorld(true);downloadBlob(new STLExporter().parse(root,{binary:true}),selectedId?"holo-component.stl":"holo-assembly.stl");});
 try{const saved=localStorage.getItem("project-holo-cad");if(saved){cadFeatures.push(...deserializeCADDocument(saved));renderHistory();rebuildCAD();}}catch(e){status("SAVED CAD MODEL COULD NOT LOAD · "+e.message);}
 
@@ -266,11 +271,11 @@ syncScene();
  function clearPreview(){
   previewRevision++;clearTimeout(previewTimer);pendingPreview=null;disposePreview();
  }
- async function renderPreviewGeometry(features,revision){
+ async function renderPreviewGeometry(program,revision){
   if(previewBusy){pendingPreview={features,revision};return;}
   previewBusy=true;
   try{
-   const result=await cad.meshCAD(features);
+   const result=await cad.meshScene(program.scene||program);
    if(revision===previewRevision&&modal.classList.contains("open")){
     disposePreview();const next=meshCAD(result);
     next.traverse(n=>{if(n.isMesh){n.material=n.material.clone();n.material.transparent=true;n.material.opacity=.3;n.material.depthWrite=false;}else if(n.isLineSegments&&n.material){n.material=n.material.clone();n.material.opacity=.82;}});
@@ -372,11 +377,12 @@ syncScene();
  modal.querySelectorAll("[data-block]").forEach(btn=>btn.addEventListener("click",()=>addBlock(btn.dataset.block)));
  modal.querySelector("#cbRun").addEventListener("click",async()=>{
   try{
-   const compiled=compileCodeblocks(blocks),previous=[...cadFeatures];
+   const compiled=compileCodeblocks(blocks),previous=[...cadFeatures],previousScene=cadSceneState;
+   const result=await cad.meshScene(compiled.scene),next=meshCAD(result);
+   disposeCAD();cadBody=next;cadGroup.add(cadBody);cadSceneState=compiled.scene;
    cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();
-   const solved=await rebuildCAD();
-   if(solved){status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";status.className="cb-muted cb-good";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}
-   else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";status.className="cb-muted cb-bad";}
+   status.textContent="PROGRAM EXECUTED · "+compiled.scene.objects.length+" INDEPENDENT OBJECTS";status.className="cb-muted cb-good";modal.classList.remove("open");clearPreview();toast("HOLO SCENE GENERATED");
+   dirty=true;syncScene();fitView();
   }catch(e){status.textContent="PROGRAM ERROR · "+e.message;status.className="cb-muted cb-bad";}
  });
  modal.querySelector("#cbClose").addEventListener("click",()=>{modal.classList.remove("open");clearPreview();});
