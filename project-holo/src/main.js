@@ -11,7 +11,7 @@ import { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
 import { compileCodeblocks, inspectCodeblockStructure } from "./codeblocks-model.js";
 
 const cad=wrap(new CADWorker()),cadFeatures=[];
-let cadBody=null,selectedId=null,dirty=false,cadSceneState=null;
+let cadBody=null,selectedId=null,dirty=false,cadSceneState=null,cadSelectedGroup=null;
 const viewport=document.querySelector("#viewport"),scene=new THREE.Scene();
 scene.background=new THREE.Color("#07131e");
 const camera=new THREE.PerspectiveCamera(45,1,.1,1000);camera.position.set(8,7,10);
@@ -58,8 +58,20 @@ function addObject(type){
   objects.push(o);makeMesh(o);select(o.id);markDirty();
 }
 function select(id){
+  if(cadSelectedGroup){const mesh=cadSelectedGroup.children.find(child=>child.isMesh);if(mesh?.material?.emissive)mesh.material.emissive.set(0x063c50);cadSelectedGroup=null;}
   selectedId=id;const o=objects.find(v=>v.id===id);if(o)rig.attach(meshes.get(id));else rig.detach();
   edgeMaterials.forEach((m,k)=>{m.opacity=k===id?.98:.48;m.color.set(k===id?0xc7fdff:0x70eaff);});syncScene();renderInspector(o);
+}
+function selectCADGroup(group){
+  if(cadSelectedGroup){const previous=cadSelectedGroup.children.find(child=>child.isMesh);if(previous?.material?.emissive)previous.material.emissive.set(0x063c50);}
+  cadSelectedGroup=group;selectedId=null;rig.detach();
+  const solid=group.children.find(child=>child.isMesh);if(solid?.material?.emissive)solid.material.emissive.set(0x28a9b8);
+  const ids=group.userData.objectIds||[];
+  if(cadSceneState)cadSceneState.selection=[...ids];
+  syncScene();
+  const label=group.name||ids.join(", ")||"CAD object";
+  document.querySelector("#cadStatus").textContent="VIEWPORT SELECTION · "+label+" · "+ids.length+" OBJECT"+(ids.length===1?"":"S");
+  renderInspector(null);
 }
 function renderInspector(o){
   const root=document.querySelector("#inspector");root.innerHTML="";
@@ -79,7 +91,19 @@ function deleteObject(id){
   const i=objects.findIndex(o=>o.id===id);if(i<0)return;if(selectedId===id)rig.detach();objects.splice(i,1);
   const m=meshes.get(id);scene.remove(m);m.geometry.dispose();m.material.dispose();m.children.forEach(c=>c.geometry?.dispose());edgeMaterials.get(id)?.dispose();edgeMaterials.delete(id);meshes.delete(id);selectedId=null;renderInspector(null);markDirty();
 }
-renderer.domElement.addEventListener("pointerdown",e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=((e.clientX-r.left)/r.width)*2-1;pointer.y=-((e.clientY-r.top)/r.height)*2+1;raycaster.setFromCamera(pointer,camera);const hits=raycaster.intersectObjects([...meshes.values()]);if(hits.length)select(hits[0].object.userData.objectId);});
+renderer.domElement.addEventListener("pointerdown",e=>{
+  const rect=renderer.domElement.getBoundingClientRect();
+  pointer.x=((e.clientX-rect.left)/rect.width)*2-1;
+  pointer.y=-((e.clientY-rect.top)/rect.height)*2+1;
+  raycaster.setFromCamera(pointer,camera);
+  const targets=[...meshes.values(),...(cadBody?[cadBody]:[])];
+  const hits=raycaster.intersectObjects(targets,true);
+  if(!hits.length)return;
+  let node=hits[0].object;
+  while(node&&node!==scene&&!node.userData.objectId&&!node.userData.objectIds)node=node.parent;
+  if(node?.userData.objectId)select(node.userData.objectId);
+  else if(node?.userData.objectIds)selectCADGroup(node);
+});
 function resize(){const w=viewport.clientWidth,h=viewport.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h,false);}
 new ResizeObserver(resize).observe(viewport);resize();
 function animate(){requestAnimationFrame(animate);controls.update();renderer.render(scene,camera);}animate();
