@@ -92,3 +92,23 @@ export function compileCodeblocks(blocks) {
   validateFeatureHistory(features);
   return features;
 }
+
+export function inspectCodeblockStructure(blocks) {
+  const depths = [], pairs = [], errors = [], stack = [];
+  for (let index = 0; index < blocks.length; index++) {
+    const type = blocks[index]?.type;
+    depths[index] = stack.length;
+    if (type === "repeat-start") stack.push(index);
+    else if (type === "repeat-end") {
+      if (!stack.length) errors.push({ index, message: "END REPEAT has no matching REPEAT block." });
+      else pairs.push([stack.pop(), index]);
+    }
+  }
+  while (stack.length) {
+    const index = stack.pop();
+    errors.push({ index, message: "REPEAT block needs its matching END REPEAT." });
+  }
+  pairs.sort((a,b)=>a[0]-b[0]);
+  errors.sort((a,b)=>a.index-b.index);
+  return { depths, pairs, errors };
+}
