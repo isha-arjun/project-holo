@@ -2,20 +2,41 @@ export function distance2D(a, b) {
   return Math.hypot(a.x - b.x, a.y - b.y);
 }
 
-export function classifyHandGesture(landmarks) {
+function validPoint(point) {
+  return point && Number.isFinite(point.x) && Number.isFinite(point.y);
+}
+
+export function classifyHandGesture(landmarks, previousGesture = "open") {
   if (!Array.isArray(landmarks) || landmarks.length < 21) {
-    return { gesture: "unknown", pinchDistance: null };
+    return { gesture: "unknown", pinchDistance: null, pinchRatio: null };
   }
+  const wrist = landmarks[0];
   const thumb = landmarks[4];
   const index = landmarks[8];
-  if (![thumb, index].every(point =>
-    point && Number.isFinite(point.x) && Number.isFinite(point.y)
-  )) {
-    return { gesture: "unknown", pinchDistance: null };
+  const middleMcp = landmarks[9];
+  if (![wrist, thumb, index, middleMcp].every(validPoint)) {
+    return { gesture: "unknown", pinchDistance: null, pinchRatio: null };
   }
+
   const pinchDistance = distance2D(thumb, index);
+  const handScale = Math.max(distance2D(wrist, middleMcp), 0.0001);
+  const pinchRatio = pinchDistance / handScale;
+  // Separate engage/release thresholds add hysteresis and prevent jitter.
+  const threshold = previousGesture === "pinch" ? 0.42 : 0.30;
   return {
-    gesture: pinchDistance < 0.055 ? "pinch" : "open",
-    pinchDistance
+    gesture: pinchRatio < threshold ? "pinch" : "open",
+    pinchDistance,
+    pinchRatio,
+    handScale
+  };
+}
+
+export function smoothHandPoint(previous, next, alpha = 0.38) {
+  if (!validPoint(next)) return previous ? { x: previous.x, y: previous.y } : null;
+  if (!validPoint(previous)) return { x: next.x, y: next.y };
+  const weight = Math.max(0.05, Math.min(1, Number.isFinite(alpha) ? alpha : 0.38));
+  return {
+    x: previous.x + (next.x - previous.x) * weight,
+    y: previous.y + (next.y - previous.y) * weight
   };
 }
