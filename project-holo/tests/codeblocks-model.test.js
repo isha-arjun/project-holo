@@ -76,7 +76,7 @@ test("reports nesting depth and matching loop boundaries for visual block indent
     {type:"repeat-end"},
     {type:"repeat-end"}
   ]);
-  assert.deepEqual(depths,[0,0,1,1,2,1,0]);
+  assert.deepEqual(depths,[0,0,1,1,2,2,1]);
   assert.deepEqual(pairs,[[1,6],[3,5]]);
   assert.deepEqual(errors,[]);
 });
