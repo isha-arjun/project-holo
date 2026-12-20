@@ -207,8 +207,8 @@ syncScene();
  '.cb-stack{padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#0d2a3b,#06101b 75%)}',
  '.cb-card{position:relative;max-width:690px;margin:8px auto;padding:12px 14px 14px;border:1px solid #4adff088;border-radius:8px;background:linear-gradient(110deg,#10384b,#0a2031);box-shadow:0 8px 25px #0005;transition:margin .15s,border-color .15s;z-index:1}',
  '.cb-card[data-type="repeat-start"],.cb-card[data-type="repeat-end"]{border-color:#c49aff;background:linear-gradient(110deg,#38265a,#1a1936)}',
- '.cb-card[data-type="setvar"]{border-color:#ffce83;background:linear-gradient(110deg,#4a3420,#261d18)}
- .cb-card[data-type="move"],.cb-card[data-type="move-to"],.cb-card[data-type="rotate"],.cb-card[data-type="scale"],.cb-card[data-type="scale-xyz"],.cb-card[data-type="set-size"],.cb-card[data-type="copy"],.cb-card[data-type="set-color"],.cb-card[data-type="set-color-rgb"],.cb-card[data-type="set-color-hsb"],.cb-card[data-type="create-group"],.cb-card[data-type="select-all"]{border-color:#b58bfa;background:linear-gradient(110deg,#38265a,#1a1936)}',
+ '.cb-card[data-type="setvar"]{border-color:#ffce83;background:linear-gradient(110deg,#4a3420,#261d18)}',
+ '.cb-card[data-type="move"],.cb-card[data-type="move-to"],.cb-card[data-type="rotate"],.cb-card[data-type="scale"],.cb-card[data-type="scale-xyz"],.cb-card[data-type="set-size"],.cb-card[data-type="copy"],.cb-card[data-type="set-color"],.cb-card[data-type="set-color-rgb"],.cb-card[data-type="set-color-hsb"],.cb-card[data-type="create-group"],.cb-card[data-type="select-all"]{border-color:#b58bfa;background:linear-gradient(110deg,#38265a,#1a1936)}',
  '.cb-card.cb-invalid{border-color:#ff7d91;box-shadow:0 0 15px #ff496633}',
  '.cb-card header{display:flex;justify-content:space-between;align-items:center;color:#83f4ff;font-size:10px;letter-spacing:.1em;margin-bottom:9px;gap:8px}',
  '.cb-drag{cursor:grab;user-select:none;touch-action:none;font-weight:700}.cb-drag:active{cursor:grabbing}',
