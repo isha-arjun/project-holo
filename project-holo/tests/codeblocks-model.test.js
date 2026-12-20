@@ -266,3 +266,18 @@ test("SELECT ALL updates the CAD scene selection for later scene operations",()=
   ]);
   assert.deepEqual(result.scene.selection,["object-1","object-2"]);
 });
+
+
+test("COPY duplicates every selected object as a separate selected copy",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"new-solid",profile:"circle",diameter:6,height:4,x:30},
+    {type:"select-all"},
+    {type:"copy",offsetX:50}
+  ]);
+  assert.equal(result.scene.objects.length,4);
+  assert.deepEqual(result.scene.selection,["object-3","object-4"]);
+  assert.equal(result.scene.objects[2].position.x,50);
+  assert.equal(result.scene.objects[3].position.x,80);
+  assert.equal(result.scene.objects[2].groupId,result.scene.objects[3].groupId);
+});
