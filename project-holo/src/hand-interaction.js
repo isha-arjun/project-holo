@@ -18,5 +18,6 @@ export function classifyTwoHandMode(hands) {
   if (!Array.isArray(hands) || hands.length < 1) return "aim";
   if (hands.length >= 2 && hands[0]?.gesture === "pinch" && hands[1]?.gesture === "pinch") return "workspace-zoom";
   if (hands[0]?.gesture === "pinch") return "object-grab";
+  if (hands[0]?.gesture === "open-palm") return "workspace-orbit";
   return "aim";
 }
