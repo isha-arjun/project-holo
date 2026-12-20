@@ -35,7 +35,7 @@ body{background:radial-gradient(ellipse at 52% 48%,#153b51 0,#091b2b 43%,#02060d
 .viewport-readout b{color:#8df8ff;font-weight:700;margin-left:8px}
 .hand-skeleton-overlay{position:absolute;inset:0;z-index:3;pointer-events:none}
 .hand-cursor{display:none;position:absolute;z-index:5;left:50%;top:50%;pointer-events:none;transform:translate(-50%,-50%);color:#a8fbff;font-size:8px;letter-spacing:.18em;text-shadow:0 0 12px #42eaff;white-space:nowrap}
-.hand-cursor.pinching i{border-color:#fff1a8;box-shadow:0 0 25px #ffd76b,inset 0 0 14px #ffd76b88}
+.hand-cursor.pinching i{border-color:#fff1a8;box-shadow:0 0 25px #ffd76b,inset 0 0 14px #ffd76b88}.hand-cursor.orbiting i{border-color:#c7a8ff;box-shadow:0 0 25px #b99cff,inset 0 0 14px #b99cff88}.hand-cursor.orbiting i:before,.hand-cursor.orbiting i:after{background:#d6c2ff}
 .hand-hud{position:absolute;z-index:4;right:18px;bottom:44px;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:260px;pointer-events:none}
 .hand-hud.active{display:flex}
 .hand-hud span{padding:6px 9px;border:1px solid #61eaff66;border-radius:4px;background:#061522d9;color:#a8f7ff;font-size:8px;letter-spacing:.13em;box-shadow:0 0 14px #36cde51c}
@@ -106,7 +106,7 @@ button{letter-spacing:.04em}
     <h2 class="section-title">GESTURE INTERFACE</h2>
     <button id="demoBtn" style="width:100%;margin-top:8px">LOAD HOLOGRAPHIC ASSEMBLY</button>
     <button id="handToggle" style="width:100%">ACTIVATE HAND TRACKING</button>
-    <p id="handStatus" class="hint" role="status" aria-live="polite">Camera off · Processing stays on this device.</p><p class="hint">HOLO INTERACTION: point to aim · pinch one hand to grab and move · pinch with both hands and move them apart / together to zoom. Live hand-bone guides show what the camera sees.</p>
+    <p id="handStatus" class="hint" role="status" aria-live="polite">Camera off · Processing stays on this device.</p><p class="hint">HOLO INTERACTION: point to aim · open palm and move to orbit the 3D view · pinch one hand to grab and move · pinch with both hands and move them apart / together to zoom. Live hand-bone guides show what the camera sees.</p>
     <video id="handVideo" autoplay playsinline muted></video>
     <div class="divider"></div>
     <h2 class="section-title">SCENE HIERARCHY <span id="objectCount">00</span></h2>
