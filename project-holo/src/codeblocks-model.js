@@ -205,8 +205,8 @@ export function compileCodeblocks(blocks) {
           if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
           const objectId="object-"+(++objectCount);
           const sourceFeatures=features.filter(feature=>feature.objectId===source.id);
-          const duplicates=sourceFeatures.map(feature=>{
-            const clone={...feature,id:"codeblock-"+(features.length+1),objectId,name:(feature.name||source.name)+" Copy"};
+          const duplicates=sourceFeatures.map((feature,copyIndex)=>{
+            const clone={...feature,id:"codeblock-"+(features.length+copyIndex+1),objectId,name:(feature.name||source.name)+" Copy"};
             clone.x=Number(feature.x||0)+dx;clone.y=Number(feature.y||0)+dy;clone.z=Number(feature.z||0)+dz;
             return clone;
           });
