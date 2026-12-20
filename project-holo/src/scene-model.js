@@ -31,6 +31,20 @@ export function updateTransform(object, property, values) {
   };
 }
 
+export function getObjectDimensions(object) {
+  const base = {
+    box: [1, 1, 1],
+    sphere: [1.3, 1.3, 1.3],
+    cylinder: [1.1, 1.2, 1.1],
+    cone: [1.3, 1.3, 1.3],
+    torus: [1.46, 1.46, 0.36]
+  }[object?.type];
+  if (!base || !Array.isArray(object?.transform?.scale) || object.transform.scale.length !== 3) {
+    throw new Error("Cannot calculate dimensions for this component");
+  }
+  return base.map((dimension, axis) => Number((dimension * Math.abs(object.transform.scale[axis])).toFixed(3)));
+}
+
 export function removeObject(objects, id) {
   return objects.filter(object => object.id !== id);
 }
@@ -76,8 +90,6 @@ export function deserializeScene(source) {
     throw new Error("File does not contain a valid scene");
   }
 
-  // Return normalized copies so imported data cannot mutate the parsed payload
-  // or smuggle unexpected nested objects into the workbench.
   return parsed.objects.map(object => ({
     id: object.id,
     name: object.name,
