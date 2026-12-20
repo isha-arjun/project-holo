@@ -6,7 +6,8 @@ import { wrap } from "comlink";
 import CADWorker from "./cad.worker.js?worker";
 import { createObject,updateTransform,getObjectDimensions,serializeScene,deserializeScene } from "./scene-model.js";
 import { classifyHandGesture } from "./hand-gestures.js";
-import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";\nimport { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
+import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";
+import { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
 import { compileCodeblocks, inspectCodeblockStructure } from "./codeblocks-model.js";
 
 const cad=wrap(new CADWorker()),cadFeatures=[];
