@@ -9,7 +9,7 @@ const NAME_PATTERN = /^[A-Za-z_][A-Za-z0-9_]*$/;
 function numeric(value, key, blockIndex, variables) {
   if (typeof value === "string") {
     const expression = value.trim();
-    const match = expression.match(/^\\$([A-Za-z_][A-Za-z0-9_]*)(?:\\s*([+*/-])\\s*(-?\\d+(?:\\.\\d+)?|\\$[A-Za-z_][A-Za-z0-9_]*))?$/);
+    const match = expression.match(/^\$([A-Za-z_][A-Za-z0-9_]*)(?:\s*([+*/-])\s*(-?\d+(?:\.\d+)?|\$[A-Za-z_][A-Za-z0-9_]*))?$/);
     if (match) {
       if (!(match[1] in variables)) throw new Error("Block " + (blockIndex + 1) + ": variable $" + match[1] + " is not defined.");
       const base = Number(variables[match[1]]);
