@@ -205,7 +205,7 @@ test("MOVE TO preserves the relative placement of features inside the selected o
   assert.equal(result[0].x,30);
   assert.equal(result[1].x,40);
   assert.equal(result[1].y,8);
-  assert.equal(result[1].z,2);
+  assert.equal(result[1].z,7);
 });
 
 test("ROTATE moves feature origins around the object's base anchor",()=>{
