@@ -73,7 +73,7 @@ import { getHandCalibrationMetrics, createGestureCalibration } from "../src/gest
 test("calibration metrics are scale independent", () => {
   const points=poseWithExtendedFingers();
   const small=points.map(p=>({x:0.5+(p.x-0.5)*0.5,y:0.5+(p.y-0.5)*0.5}));
-  assert.equal(getHandCalibrationMetrics(points).pinchRatio,getHandCalibrationMetrics(small).pinchRatio);
+  assert.ok(Math.abs(getHandCalibrationMetrics(points).pinchRatio-getHandCalibrationMetrics(small).pinchRatio)<1e-9);
   assert.ok(getHandCalibrationMetrics(points).extensionRatio>1);
 });
 

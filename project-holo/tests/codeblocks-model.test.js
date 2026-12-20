@@ -194,3 +194,117 @@ test("copy duplicates the entire selected object feature history",()=>{
   assert.equal(result.scene.objects[1].features[1].x,55);
   assert.equal(new Set(result.scene.objects[1].features.map(feature=>feature.id)).size,2);
 });
+
+
+test("MOVE TO preserves the relative placement of features inside the selected object",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"boss",profile:"circle",diameter:4,height:3,x:10,z:5},
+    {type:"move-to",x:30,y:8,z:2}
+  ]);
+  assert.equal(result[0].x,30);
+  assert.equal(result[1].x,40);
+  assert.equal(result[1].y,8);
+  assert.equal(result[1].z,7);
+});
+
+test("ROTATE moves feature origins around the object's base anchor",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"boss",profile:"circle",diameter:4,height:3,x:10,z:5},
+    {type:"rotate",axis:"z",angle:90}
+  ]);
+  assert.ok(Math.abs(result[1].x)<1e-9);
+  assert.ok(Math.abs(result[1].y-10)<1e-9);
+  assert.equal(result[1].rotationZ,90);
+});
+
+test("SCALE transforms feature spacing as well as dimensions",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"boss",profile:"circle",diameter:4,height:3,x:10,z:5},
+    {type:"scale",factor:2}
+  ]);
+  assert.equal(result[0].width,40);
+  assert.equal(result[1].diameter,8);
+  assert.equal(result[1].x,20);
+  assert.equal(result[1].z,10);
+});
+
+test("SET SIZE scales the complete object proportionally and keeps feature relationships",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"boss",profile:"circle",diameter:4,height:3,x:10,z:5},
+    {type:"set-size",width:40,depth:20,height:10}
+  ]);
+  assert.equal(result[0].width,40);
+  assert.equal(result[1].diameter,8);
+  assert.equal(result[1].x,20);
+  assert.equal(result[1].z,10);
+});
+
+test("reporter blocks assign their measured value to a named variable",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"move-to",x:7,y:8,z:9},
+    {type:"position-reporter",name:"left",axis:"x",edge:"min"},
+    {type:"size-reporter",name:"partWidth",axis:"x"},
+    {type:"setvar",name:"savedLeft",value:"$left"},
+    {type:"setvar",name:"savedWidth",value:"$partWidth"}
+  ]);
+  assert.equal(result.reporters.left,-3);
+  assert.equal(result.reporters.partWidth,20);
+  assert.equal(result.reporters.savedLeft,-3);
+  assert.equal(result.reporters.savedWidth,20);
+});
+
+test("SELECT ALL updates the CAD scene selection for later scene operations",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"new-solid",profile:"circle",diameter:8,height:5,x:30},
+    {type:"select-all"}
+  ]);
+  assert.deepEqual(result.scene.selection,["object-1","object-2"]);
+});
+
+
+test("COPY duplicates every selected object as a separate selected copy",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"new-solid",profile:"circle",diameter:6,height:4,x:30},
+    {type:"select-all"},
+    {type:"copy",offsetX:50}
+  ]);
+  assert.equal(result.scene.objects.length,4);
+  assert.deepEqual(result.scene.selection,["object-3","object-4"]);
+  assert.equal(result.scene.objects[2].position.x,50);
+  assert.equal(result.scene.objects[3].position.x,80);
+  assert.equal(result.scene.objects[2].groupId,result.scene.objects[3].groupId);
+});
+
+
+test("MOVE applies the same offset to every selected object without changing their spacing",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"new-solid",profile:"circle",diameter:6,height:4,x:30},
+    {type:"select-all"},
+    {type:"move",x:5,y:-2,z:1}
+  ]);
+  assert.deepEqual(result.scene.objects.map(object=>object.position),[
+    {x:5,y:-2,z:1},
+    {x:35,y:-2,z:1}
+  ]);
+});
+
+test("RGB and HSB color blocks convert their values into object colors",()=>{
+  const rgb=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"set-color-rgb",r:255,g:128,b:0}
+  ]);
+  assert.equal(rgb.scene.objects[0].color,"#ff8000");
+  const hsb=compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"set-color-hsb",h:120,s:100,b:50}
+  ]);
+  assert.equal(hsb.scene.objects[0].color,"#008000");
+});
