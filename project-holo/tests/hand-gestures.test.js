@@ -67,3 +67,23 @@ test("does not mistake a closed hand for an open-palm navigation gesture", () =>
   for (const tip of [8, 12, 16, 20]) points[tip] = { x: 0.5, y: 0.55 };
   assert.equal(classifyHandGesture(points).gesture, "open");
 });
+
+import { getHandCalibrationMetrics, createGestureCalibration } from "../src/gesture-calibration.js";
+
+test("calibration metrics are scale independent", () => {
+  const points=poseWithExtendedFingers();
+  const small=points.map(p=>({x:0.5+(p.x-0.5)*0.5,y:0.5+(p.y-0.5)*0.5}));
+  assert.equal(getHandCalibrationMetrics(points).pinchRatio,getHandCalibrationMetrics(small).pinchRatio);
+  assert.ok(getHandCalibrationMetrics(points).extensionRatio>1);
+});
+
+test("calibration requires enough samples from both guided poses", () => {
+  assert.equal(createGestureCalibration([0.1],[1.4]),null);
+});
+
+test("calibration derives bounded pinch and open-palm thresholds", () => {
+  const result=createGestureCalibration(Array(20).fill(0.12),Array(20).fill(1.4));
+  assert.ok(result.pinchEnterRatio>=0.12&&result.pinchEnterRatio<=0.38);
+  assert.ok(result.pinchReleaseRatio>result.pinchEnterRatio);
+  assert.ok(result.openPalmExtensionRatio>=1.04&&result.openPalmExtensionRatio<=1.25);
+});
