@@ -7,7 +7,7 @@ import CADWorker from "./cad.worker.js?worker";
 import { createObject,updateTransform,getObjectDimensions,serializeScene,deserializeScene } from "./scene-model.js";
 import { classifyHandGesture } from "./hand-gestures.js";
 import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";
-import { compileCodeblocks } from "./codeblocks-model.js";
+import { compileCodeblocks, inspectCodeblockStructure } from "./codeblocks-model.js";
 
 const cad=wrap(new CADWorker()),cadFeatures=[];
 let cadBody=null,selectedId=null,dirty=false;
@@ -192,50 +192,45 @@ try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserialize
 syncScene();
 
 
-/* HOLO CODEBLOCKS STUDIO — draggable blocks, loops and variables */
+
+/* HOLO CODEBLOCKS STUDIO — snap-together visual CAD programming */
 (()=>{
  const style=document.createElement("style");
- style.textContent=`
- #codeblocksModal{position:fixed;inset:58px 0 27px;z-index:20;background:#030a12f2;backdrop-filter:blur(18px);display:none;grid-template-rows:58px 1fr}
- #codeblocksModal.open{display:grid}
- .cb-head{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid #3bdcf055}
- .cb-head strong{letter-spacing:.2em;color:#8df7ff}.cb-layout{display:grid;grid-template-columns:210px minmax(280px,1fr) 230px;min-height:0}
- .cb-pane{padding:16px;overflow:auto;border-right:1px solid #3bdcf033;background:#061522aa}.cb-pane:last-child{border-right:0;border-left:1px solid #3bdcf033}
- .cb-block{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border-radius:8px;color:#e5fbff;background:linear-gradient(110deg,#123c53,#0a2538);border:1px solid #4bdff077;box-shadow:0 5px 18px #0004}
- .cb-block small{display:block;color:#8dbacb;margin-top:4px;font-size:9px}
- .cb-stack{padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#0d2a3b,#06101b 75%)}
- .cb-card{position:relative;max-width:660px;margin:10px auto;padding:13px 15px 15px;border:1px solid #4adff088;border-radius:8px;background:linear-gradient(110deg,#10384b,#0a2031);box-shadow:0 8px 25px #0005;transition:margin .15s,border-color .15s}
- .cb-card[data-type="repeat-start"]{border-color:#d1a2ff;background:linear-gradient(110deg,#38265a,#1a1936)}
- .cb-card[data-type="repeat-end"]{border-color:#d1a2ff;background:linear-gradient(110deg,#30204c,#17172f)}
- .cb-card[data-type="setvar"]{border-color:#ffce83;background:linear-gradient(110deg,#4a3420,#261d18)}
- .cb-card.drag-over{border-color:#75ffe0;box-shadow:0 0 22px #75ffe044}
- .cb-card header{display:flex;justify-content:space-between;align-items:center;color:#83f4ff;font-size:10px;letter-spacing:.12em;margin-bottom:10px}
- .cb-drag{cursor:grab;user-select:none;touch-action:none}.cb-drag:active{cursor:grabbing}
- .cb-card label{display:inline-grid;gap:4px;color:#8bb7c8;font-size:9px;margin:4px 7px 0 0}
- .cb-card input,.cb-card select{width:88px;padding:7px;background:#06131f;border:1px solid #28566b;border-radius:4px;color:#e9fbff}
- .cb-card button{padding:4px 7px;font-size:9px}.cb-run{background:linear-gradient(100deg,#14745f,#10516a);color:#dffff7;border-color:#70ffe0}
- .cb-muted{color:#86adbd;font-size:10px;line-height:1.6}.cb-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
- .cb-indent{border-left:2px solid #b58bfa66}.cb-hint{font-size:9px;color:#9fc2d1;margin-top:8px}
- @media(max-width:760px){#codeblocksModal{inset:54px 0 28px}.cb-layout{grid-template-columns:145px 1fr}.cb-pane:last-child{display:none}.cb-pane{padding:9px}.cb-stack{padding:8px}.cb-card input{width:66px}}
- `;
+ style.textContent=[
+ '#codeblocksModal{position:fixed;inset:58px 0 27px;z-index:20;background:#030a12f5;backdrop-filter:blur(18px);display:none;grid-template-rows:58px 1fr}',
+ '#codeblocksModal.open{display:grid}',
+ '.cb-head{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid #3bdcf055;gap:12px}',
+ '.cb-head strong{letter-spacing:.2em;color:#8df7ff;font-size:12px}.cb-layout{display:grid;grid-template-columns:205px minmax(280px,1fr) 225px;min-height:0}',
+ '.cb-pane{padding:15px;overflow:auto;border-right:1px solid #3bdcf033;background:#061522aa}.cb-pane:last-child{border-right:0;border-left:1px solid #3bdcf033}',
+ '.cb-block{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border-radius:8px;color:#e5fbff;background:linear-gradient(110deg,#123c53,#0a2538);border:1px solid #4bdff077;box-shadow:0 5px 18px #0004;cursor:pointer}',
+ '.cb-block small{display:block;color:#8dbacb;margin-top:4px;font-size:9px;line-height:1.5}',
+ '.cb-stack{padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#0d2a3b,#06101b 75%)}',
+ '.cb-card{position:relative;max-width:690px;margin:8px auto;padding:12px 14px 14px;border:1px solid #4adff088;border-radius:8px;background:linear-gradient(110deg,#10384b,#0a2031);box-shadow:0 8px 25px #0005;transition:margin .15s,border-color .15s;z-index:1}',
+ '.cb-card[data-type="repeat-start"],.cb-card[data-type="repeat-end"]{border-color:#c49aff;background:linear-gradient(110deg,#38265a,#1a1936)}',
+ '.cb-card[data-type="setvar"]{border-color:#ffce83;background:linear-gradient(110deg,#4a3420,#261d18)}',
+ '.cb-card.cb-invalid{border-color:#ff7d91;box-shadow:0 0 15px #ff496633}',
+ '.cb-card header{display:flex;justify-content:space-between;align-items:center;color:#83f4ff;font-size:10px;letter-spacing:.1em;margin-bottom:9px;gap:8px}',
+ '.cb-drag{cursor:grab;user-select:none;touch-action:none;font-weight:700}.cb-drag:active{cursor:grabbing}',
+ '.cb-card label{display:inline-grid;gap:4px;color:#8bb7c8;font-size:9px;margin:4px 7px 0 0}',
+ '.cb-card input,.cb-card select{width:88px;padding:7px;background:#06131f;border:1px solid #28566b;border-radius:4px;color:#e9fbff}',
+ '.cb-card button{padding:5px 7px;font-size:9px}.cb-run{background:linear-gradient(100deg,#14745f,#10516a);color:#dffff7;border-color:#70ffe0;padding:9px 13px!important}',
+ '.cb-muted{color:#86adbd;font-size:10px;line-height:1.6}.cb-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:12px}',
+ '.cb-drop{height:12px;max-width:690px;margin:0 auto;border-radius:7px;position:relative;transition:height .12s,background .12s;cursor:pointer}',
+ '.cb-drop:after{content:"";position:absolute;left:0;right:0;top:5px;border-top:1px dashed #42748b66}',
+ '.cb-drop.active{height:25px;background:#58f1d01c}.cb-drop.active:after{top:12px;border-color:#75ffe0;border-width:2px}',
+ '.cb-drop.selected{height:23px;background:#45e5d018}.cb-drop.selected:after{top:11px;border-color:#73ffe0;border-width:2px}',
+ '.cb-nest{border-left:2px solid #b58bfa99;border-radius:0 0 0 8px}',
+ '.cb-hint{font-size:9px;color:#9fc2d1;margin-top:8px;line-height:1.6}',
+ '.cb-preview{white-space:pre-wrap;padding:10px;border-radius:6px;background:#06131f;border:1px solid #28566b;color:#9fd7e4;font:10px/1.65 ui-monospace,monospace;min-height:78px}',
+ '.cb-good{color:#80ffd5}.cb-bad{color:#ff9eac}.cb-toolbar{display:flex;gap:6px;align-items:center}.cb-toolbar button{white-space:nowrap}',
+ '@media(max-width:760px){#codeblocksModal{inset:54px 0 28px}.cb-layout{grid-template-columns:145px 1fr}.cb-pane:last-child{display:none}.cb-pane{padding:9px}.cb-stack{padding:8px}.cb-card input{width:66px}.cb-head{padding:8px 10px}.cb-head strong{font-size:9px}.cb-toolbar button{padding:7px;font-size:9px}}',
+ '@media(max-width:440px){.cb-layout{grid-template-columns:112px 1fr}.cb-block{padding:9px 7px;font-size:9px}.cb-block small{font-size:8px}.cb-card{padding:9px 7px}.cb-card header{font-size:8px}.cb-card button{padding:4px}.cb-card input,.cb-card select{width:58px;padding:6px 3px}}'
+ ].join("\n");
  document.head.append(style);
  const modal=document.createElement("section");modal.id="codeblocksModal";modal.setAttribute("aria-label","Codeblocks visual CAD editor");
- modal.innerHTML=`<div class="cb-head"><strong>HOLO / CODEBLOCKS STUDIO</strong><div class="cb-actions"><button id="cbRun" class="cb-run">▶ RUN PROGRAM</button><button id="cbClose">CLOSE ✕</button></div></div>
- <div class="cb-layout"><aside class="cb-pane"><h3 class="section-title">BLOCK PALETTE</h3>
- <button class="cb-block" data-block="base">▰ BASE SOLID<small>Start a parametric part</small></button>
- <button class="cb-block" data-block="boss">＋ ADDITIVE BOSS<small>Add material to the solid</small></button>
- <button class="cb-block" data-block="pocket">⊖ POCKET / CUT<small>Remove material</small></button>
- <button class="cb-block" data-block="fillet">◜ FILLET<small>Round solid edges</small></button>
- <button class="cb-block" data-block="chamfer">◇ CHAMFER<small>Bevel solid edges</small></button>
- <div class="divider"></div><h3 class="section-title">LOGIC</h3>
- <button class="cb-block" data-block="repeat-start">↻ REPEAT N TIMES<small>Start a loop · supports nesting</small></button>
- <button class="cb-block" data-block="repeat-end">↳ END REPEAT<small>Close the nearest open loop</small></button>
- <button class="cb-block" data-block="setvar">x = VALUE<small>Create a reusable numeric variable</small></button>
- <p class="cb-muted">Drag blocks to reorder. Use $variable in dimensions; loop index variables can position repeated features.</p></aside>
- <div class="cb-stack" id="cbStack"><div class="cb-muted">Your program is empty. Add a BASE SOLID block to begin.</div></div>
- <aside class="cb-pane"><h3 class="section-title">PROGRAM OUTPUT</h3><p class="cb-muted">The program compiles into the same editable CAD feature history. Geometry is solved by the existing OpenCascade worker.</p><div id="cbStatus" class="cb-muted" role="status" aria-live="polite">READY · WAITING FOR BLOCKS</div><div class="cb-actions"><button id="cbClear">CLEAR PROGRAM</button><button id="cbExample">LOAD LOOP EXAMPLE</button></div><p class="cb-hint">Syntax: $radius · $i · $i * 12 · $i + 5</p></aside></div>`;
+ modal.innerHTML='<div class="cb-head"><strong>HOLO / CODEBLOCKS STUDIO</strong><div class="cb-toolbar"><button id="cbRun" class="cb-run">▶ RUN</button><button id="cbClose">CLOSE ✕</button></div></div><div class="cb-layout"><aside class="cb-pane"><h3 class="section-title">ADD A BLOCK</h3><button class="cb-block" data-block="base">▰ BASE SOLID<small>Start your CAD part</small></button><button class="cb-block" data-block="boss">＋ ADD BOSS<small>Add material to the solid</small></button><button class="cb-block" data-block="pocket">⊖ POCKET / CUT<small>Remove material</small></button><button class="cb-block" data-block="fillet">◜ FILLET<small>Round eligible edges</small></button><button class="cb-block" data-block="chamfer">◇ CHAMFER<small>Bevel eligible edges</small></button><div class="divider"></div><h3 class="section-title">PROGRAM LOGIC</h3><button class="cb-block" data-block="repeat-start">↻ REPEAT LOOP<small>Adds a matching END automatically. New blocks go inside it.</small></button><button class="cb-block" data-block="setvar">x = VALUE<small>Create a reusable numeric variable</small></button><p class="cb-muted">Click a gap in the program to choose where new blocks are inserted. Drag blocks to a glowing snap point.</p></aside><div class="cb-stack" id="cbStack" aria-label="Visual program workspace"></div><aside class="cb-pane"><h3 class="section-title">LIVE PROGRAM CHECK</h3><div id="cbStatus" class="cb-muted" role="status" aria-live="polite">READY · WAITING FOR BLOCKS</div><div id="cbPreview" class="cb-preview">Add a BASE SOLID to begin.</div><div class="cb-actions"><button id="cbExample">LOAD EXAMPLE</button><button id="cbClear">CLEAR</button></div><p class="cb-hint">Dimensions accept numbers or variables. Examples: $radius · $i * 12 · $i * $spacing</p><p class="cb-hint">Your program is saved automatically in this browser.</p></aside></div>';
  document.body.append(modal);
- const blocks=[];let serial=0,dragIndex=null;
+ const blocks=[];let serial=0,insertAt=0;
  const specs={
   base:{title:"BASE SOLID",fields:[["profile","Profile","select",["rectangle","circle"]],["width","Width · mm","text","40"],["depth","Depth · mm","text","30"],["diameter","Diameter · mm","text","20"],["height","Height · mm","text","10"],["x","X · mm","text","0"],["y","Y · mm","text","0"],["z","Z · mm","text","0"]]},
   boss:{title:"ADDITIVE BOSS",fields:[["profile","Profile","select",["rectangle","circle"]],["width","Width · mm","text","20"],["depth","Depth · mm","text","20"],["diameter","Diameter · mm","text","12"],["height","Height · mm","text","8"],["x","X · mm","text","0"],["y","Y · mm","text","0"],["z","Z · mm","text","10"]]},
@@ -246,40 +241,101 @@ syncScene();
   "repeat-end":{title:"END REPEAT",fields:[]},
   setvar:{title:"SET VARIABLE",fields:[["name","Variable name","text","radius"],["value","Numeric value","text","2"]]}
  };
- const stack=modal.querySelector("#cbStack"),status=modal.querySelector("#cbStatus");
- function moveBlock(from,to){if(from===null||to<0||to>=blocks.length||from===to)return;const [item]=blocks.splice(from,1);blocks.splice(to,0,item);render();}
+ const stack=modal.querySelector("#cbStack"),status=modal.querySelector("#cbStatus"),preview=modal.querySelector("#cbPreview");
+ const persist=()=>{try{localStorage.setItem("project-holo-codeblocks",JSON.stringify(blocks));}catch{}};
+ function updatePreview(){
+  if(!blocks.length){status.textContent="READY · ADD A BASE SOLID";preview.textContent="Add a BASE SOLID to begin.";status.className="cb-muted";return;}
+  try{
+   const compiled=compileCodeblocks(blocks),loops=blocks.filter(b=>b.type==="repeat-start").length;
+   status.textContent="PROGRAM VALID · "+compiled.length+" GENERATED CAD FEATURES";status.className="cb-muted cb-good";
+   preview.textContent="BLOCKS       "+blocks.length+"\nCAD FEATURES "+compiled.length+"\nLOOPS        "+loops+"\nSTATUS       READY TO RUN";
+  }catch(e){
+   status.textContent="NEEDS ATTENTION · "+e.message;status.className="cb-muted cb-bad";
+   const structure=inspectCodeblockStructure(blocks);
+   preview.textContent="BLOCKS       "+blocks.length+"\nLOOPS        "+blocks.filter(b=>b.type==="repeat-start").length+"\nISSUE        "+e.message;
+   if(structure.errors.length)preview.textContent+="\nLOOP ERRORS  "+structure.errors.length;
+  }
+ }
+ function pairFor(index,structure){
+  for(const [start,end] of structure.pairs)if(index===start||index===end)return [start,end];
+  return [index,index];
+ }
+ function moveBlock(from,to){
+  const structure=inspectCodeblockStructure(blocks),[start,end]=pairFor(from,structure),length=end-start+1;
+  if(to>=start&&to<=end+1)return;
+  const group=blocks.splice(start,length);if(to>end)to-=length;
+  blocks.splice(Math.max(0,Math.min(to,blocks.length)),0,...group);
+  insertAt=Math.max(0,Math.min(to+length,blocks.length));render();
+ }
+ function removeBlock(index){
+  const structure=inspectCodeblockStructure(blocks),[start,end]=pairFor(index,structure);
+  blocks.splice(start,end-start+1);insertAt=Math.min(start,blocks.length);render();
+ }
+ function makeBlock(type){
+  const spec=specs[type],b={id:++serial,type};
+  spec.fields.forEach(([key,,kind,initial])=>b[key]=kind==="select"?initial[0]:initial);
+  return b;
+ }
+ function addBlock(type){
+  if(type==="base"&&blocks.some(b=>b.type==="base")){status.textContent="Only one BASE SOLID is allowed.";return;}
+  if(type!=="base"&&!blocks.some(b=>b.type==="base")){status.textContent="Add BASE SOLID first.";return;}
+  const block=makeBlock(type);
+  if(type==="repeat-start"){
+   const end=makeBlock("repeat-end");blocks.splice(insertAt,0,block,end);insertAt++;
+  }else{blocks.splice(insertAt,0,block);insertAt++;}
+  render();
+ }
+ function dropZone(index,selected){
+  const zone=document.createElement("div");zone.className="cb-drop"+(selected?" selected":"");zone.tabIndex=0;zone.setAttribute("role","button");zone.setAttribute("aria-label","Insert new block at position "+(index+1));zone.title="Click to choose where new blocks are inserted";
+  zone.addEventListener("click",()=>{insertAt=index;render();});
+  zone.addEventListener("keydown",e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();insertAt=index;render();}});
+  zone.addEventListener("dragover",e=>{e.preventDefault();zone.classList.add("active");e.dataTransfer.dropEffect="move";});
+  zone.addEventListener("dragleave",()=>zone.classList.remove("active"));
+  zone.addEventListener("drop",e=>{e.preventDefault();zone.classList.remove("active");const from=Number(e.dataTransfer.getData("text/plain"));if(Number.isInteger(from))moveBlock(from,index);});
+  return zone;
+ }
  function render(){
-  stack.innerHTML="";if(!blocks.length){stack.innerHTML='<div class="cb-muted">Your program is empty. Add a BASE SOLID block to begin.</div>';return;}
-  let depth=0;
+  stack.innerHTML="";
+  if(!blocks.length){stack.append(dropZone(0,true));const empty=document.createElement("p");empty.className="cb-muted";empty.style.textAlign="center";empty.textContent="Your program starts here. Add a BASE SOLID from the palette.";stack.append(empty);persist();updatePreview();return;}
+  const structure=inspectCodeblockStructure(blocks),invalid=new Set(structure.errors.map(e=>e.index));
   blocks.forEach((b,i)=>{
-   const spec=specs[b.type],card=document.createElement("article");card.className="cb-card"+(depth?" cb-indent":"");card.dataset.type=b.type;card.style.marginLeft=(depth*22)+"px";card.style.maxWidth="calc(660px - "+(depth*22)+"px)";
-   const header=document.createElement("header"),title=document.createElement("span"),tools=document.createElement("span");title.className="cb-drag";title.draggable=true;title.textContent="⠿ "+String(i+1).padStart(2,"0")+" / "+spec.title;title.title="Drag this handle to reorder";
-   title.addEventListener("dragstart",e=>{dragIndex=i;e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(i));});
-   card.addEventListener("dragover",e=>{e.preventDefault();card.classList.add("drag-over");});
-   card.addEventListener("dragleave",()=>card.classList.remove("drag-over"));
-   card.addEventListener("drop",e=>{e.preventDefault();card.classList.remove("drag-over");const from=Number(e.dataTransfer.getData("text/plain"));moveBlock(Number.isInteger(from)?from:dragIndex,i);dragIndex=null;});
-   const up=document.createElement("button"),down=document.createElement("button"),remove=document.createElement("button");up.textContent="↑";up.title="Move up";down.textContent="↓";down.title="Move down";remove.textContent="REMOVE";up.disabled=i===0;down.disabled=i===blocks.length-1;
-   up.addEventListener("click",()=>moveBlock(i,i-1));down.addEventListener("click",()=>moveBlock(i,i+1));remove.addEventListener("click",()=>{blocks.splice(i,1);render();});
+   stack.append(dropZone(i,insertAt===i));
+   const spec=specs[b.type],card=document.createElement("article");
+   card.className="cb-card"+(structure.depths[i]?" cb-nest":"")+(invalid.has(i)?" cb-invalid":"");
+   card.dataset.type=b.type;card.style.marginLeft=(structure.depths[i]*22)+"px";card.style.maxWidth="calc(690px - "+(structure.depths[i]*22)+"px)";
+   const header=document.createElement("header"),title=document.createElement("span"),tools=document.createElement("span");title.className="cb-drag";title.draggable=true;title.textContent="⠿ "+String(i+1).padStart(2,"0")+" / "+spec.title;title.title="Drag to a glowing insertion point";
+   title.addEventListener("dragstart",e=>{e.dataTransfer.effectAllowed="move";e.dataTransfer.setData("text/plain",String(i));});
+   const up=document.createElement("button"),down=document.createElement("button"),remove=document.createElement("button");
+   up.textContent="↑";up.title="Move block up";down.textContent="↓";down.title="Move block down";remove.textContent="✕";remove.title="Remove block";
+   up.disabled=i===0;down.disabled=i===blocks.length-1;
+   up.addEventListener("click",()=>moveBlock(i,i-1));down.addEventListener("click",()=>moveBlock(i,i+2));remove.addEventListener("click",()=>removeBlock(i));
    tools.append(up,down,remove);header.append(title,tools);card.append(header);
-   spec.fields.forEach(([key,label,type,initial])=>{const wrap=document.createElement("label");wrap.textContent=label;let input;
+   spec.fields.forEach(([key,label,type,initial])=>{
+    const wrap=document.createElement("label");wrap.textContent=label;let input;
     if(type==="select"){input=document.createElement("select");initial.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v.toUpperCase();input.append(o);});}
     else{input=document.createElement("input");input.type="text";input.spellcheck=false;input.placeholder=key==="value"?"number or $i":"number or $variable";}
-    input.value=b[key]??(type==="select"?initial[0]:initial);input.setAttribute("aria-label",label);input.addEventListener("change",()=>{b[key]=type==="select"?input.value:input.value.trim();});wrap.append(input);card.append(wrap);
+    input.value=b[key]??(type==="select"?initial[0]:initial);input.setAttribute("aria-label",label);
+    input.addEventListener("input",()=>{b[key]=type==="select"?input.value:input.value.trim();persist();updatePreview();});
+    wrap.append(input);card.append(wrap);
    });
-   stack.append(card);if(b.type==="repeat-start")depth++;if(b.type==="repeat-end")depth=Math.max(0,depth-1);
+   if(b.type==="repeat-start"){const hint=document.createElement("div");hint.className="cb-hint";hint.textContent="Indented blocks run inside this loop. Its matching END is added automatically.";card.append(hint);}
+   if(b.type==="repeat-end"){const hint=document.createElement("div");hint.className="cb-hint";hint.textContent="End of this loop";card.append(hint);}
+   stack.append(card);
   });
+  stack.append(dropZone(blocks.length,insertAt===blocks.length));persist();updatePreview();
  }
- modal.querySelectorAll("[data-block]").forEach(btn=>btn.addEventListener("click",()=>{
-  const type=btn.dataset.block;if(type==="base"&&blocks.some(b=>b.type==="base")){status.textContent="Only one BASE SOLID block is allowed.";return;}
-  if(type!=="base"&&!blocks.some(b=>b.type==="base")){status.textContent="Add BASE SOLID first.";return;}
-  const spec=specs[type],b={id:++serial,type};spec.fields.forEach(([key,,kind,initial])=>b[key]=kind==="select"?initial[0]:initial);blocks.push(b);render();status.textContent=spec.title+" ADDED";
- }));
+ modal.querySelectorAll("[data-block]").forEach(btn=>btn.addEventListener("click",()=>addBlock(btn.dataset.block)));
  modal.querySelector("#cbRun").addEventListener("click",async()=>{
-  try{const compiled=compileCodeblocks(blocks);const previous=[...cadFeatures];cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();const solved=await rebuildCAD();if(solved){status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";}}
-  catch(e){status.textContent="PROGRAM ERROR · "+e.message;}
+  try{
+   const compiled=compileCodeblocks(blocks),previous=[...cadFeatures];
+   cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();
+   const solved=await rebuildCAD();
+   if(solved){status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";status.className="cb-muted cb-good";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}
+   else{cadFeatures.splice(0,cadFeatures.length,...previous);renderHistory();status.textContent="CAD KERNEL REJECTED THE GENERATED SOLID · PREVIOUS MODEL RESTORED";status.className="cb-muted cb-bad";}
+  }catch(e){status.textContent="PROGRAM ERROR · "+e.message;status.className="cb-muted cb-bad";}
  });
  modal.querySelector("#cbClose").addEventListener("click",()=>modal.classList.remove("open"));
- modal.querySelector("#cbClear").addEventListener("click",()=>{blocks.splice(0);render();status.textContent="PROGRAM CLEARED";});
+ modal.querySelector("#cbClear").addEventListener("click",()=>{if(blocks.length&&!confirm("Clear the visual program?"))return;blocks.splice(0);insertAt=0;render();status.textContent="PROGRAM CLEARED";});
  modal.querySelector("#cbExample").addEventListener("click",()=>{
   blocks.splice(0,blocks.length,
    {id:++serial,type:"base",profile:"rectangle",width:"60",depth:"40",height:"10",x:"0",y:"0",z:"0"},
@@ -288,8 +344,10 @@ syncScene();
    {id:++serial,type:"boss",profile:"circle",diameter:"8",height:"5",x:"$i * $spacing",y:"0",z:"10"},
    {id:++serial,type:"repeat-end"},
    {id:++serial,type:"fillet",radius:"1"}
-  );render();status.textContent="LOOP + VARIABLE EXAMPLE LOADED";
+  );insertAt=4;render();
  });
  const open=document.createElement("button");open.id="codeblocksBtn";open.textContent="CODEBLOCKS";document.querySelector(".top-actions").prepend(open);open.addEventListener("click",()=>modal.classList.add("open"));
+ modal.addEventListener("keydown",e=>{if(e.key==="Escape")modal.classList.remove("open");});
+ try{const saved=JSON.parse(localStorage.getItem("project-holo-codeblocks")||"[]");if(Array.isArray(saved)&&saved.length&&saved.every(b=>b&&specs[b.type])){blocks.push(...saved);serial=saved.reduce((max,b)=>Math.max(max,Number(b.id)||0),0);insertAt=blocks.length;}}catch{}
  render();
 })();
