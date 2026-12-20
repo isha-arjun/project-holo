@@ -22,3 +22,35 @@ test("compiles finishing blocks into CAD edge features", () => {
   assert.equal(result[1].type,"fillet");
   assert.equal(result[1].radius,1.5);
 });
+test("expands repeat blocks and exposes the loop index as a variable", () => {
+  const result = compileCodeblocks([
+    {type:"base",width:60,depth:40,height:8},
+    {type:"repeat-start",count:3,indexVar:"i"},
+    {type:"boss",profile:"circle",diameter:8,height:5,x:"$i * 10",y:0,z:8},
+    {type:"repeat-end"}
+  ]);
+  assert.deepEqual(result.slice(1).map(f=>f.x),[10,20,30]);
+});
+test("supports named variables in dimensions", () => {
+  const result = compileCodeblocks([
+    {type:"setvar",name:"edge",value:2.5},
+    {type:"base",width:40,depth:30,height:10},
+    {type:"fillet",radius:"$edge"}
+  ]);
+  assert.equal(result[1].radius,2.5);
+});
+test("supports nested loops and limits loop expansion", () => {
+  const result = compileCodeblocks([
+    {type:"base",width:60,depth:40,height:8},
+    {type:"repeat-start",count:2,indexVar:"i"},
+    {type:"repeat-start",count:2,indexVar:"j"},
+    {type:"boss",profile:"circle",diameter:4,height:3,x:"$i * 10",y:"$j * 10",z:8},
+    {type:"repeat-end"},{type:"repeat-end"}
+  ]);
+  assert.equal(result.length,5);
+  assert.throws(()=>compileCodeblocks([{type:"base",width:20,depth:20,height:5},{type:"repeat-start",count:100,indexVar:"i"},{type:"boss",profile:"circle",diameter:2,height:2,z:5},{type:"repeat-end"}]),/too many generated features/);
+});
+test("rejects unmatched repeat blocks and invalid variable names", () => {
+  assert.throws(()=>compileCodeblocks([{type:"base",width:20,depth:20,height:5},{type:"repeat-start",count:2}]),/missing REPEAT END/);
+  assert.throws(()=>compileCodeblocks([{type:"setvar",name:"bad name",value:2},{type:"base",width:20,depth:20,height:5}]),/valid variable name/);
+});
