@@ -1,4 +1,5 @@
 import { validateFeatureHistory } from "./cad-model.js";
+import { createCADScene, addSceneObject, selectSceneObjects, groupSceneObjects, ungroupSceneObjects, setSceneVisibility, setSceneMode, deleteSceneObjects } from "./cad-scene.js";
 
 const FEATURE_TYPES = new Set(["base","boss","pocket","fillet","chamfer"]);
 const CONTROL_TYPES = new Set(["repeat-start","repeat-end","setvar"]);
@@ -43,7 +44,7 @@ function findLoopEnd(blocks, start) {
   throw new Error("Block " + (start + 1) + ": missing REPEAT END block.");
 }
 
-const MODIFY_TYPES = new Set(["select-all","move","move-to","rotate","scale","scale-xyz","set-size","copy","set-color","set-color-rgb","set-color-hsb","create-group","position-reporter","size-reporter"]);
+const MODIFY_TYPES = new Set(["select-all","select-object","move","move-to","rotate","scale","scale-xyz","set-size","copy","set-color","set-color-rgb","set-color-hsb","create-group","group","ungroup","hide","show","delete-object","set-mode","position-reporter","size-reporter","new-solid","new-hole"]);
 const AXES = ["x","y","z"];
 function dimensionsOf(feature) {
   return feature.profile === "circle"
@@ -101,24 +102,68 @@ export function compileCodeblocks(blocks) {
       }
       const n = (key, fallback) => numeric(block[key] ?? fallback, key, index, variables);
       const common = { id: "codeblock-" + (features.length + 1), name: block.label || block.type };
-      if (block.type === "base" || block.type === "boss" || block.type === "pocket") {
+      if (["base","boss","pocket","new-solid","new-hole"].includes(block.type)) {
         const profile = block.profile === "circle" ? "circle" : "rectangle";
-        const feature = { ...common, type: block.type === "base" ? "extrude" : block.type === "boss" ? "boss" : "cut",
+        const isNewObject = ["base","new-solid","new-hole"].includes(block.type);
+        if (!isNewObject && !activeObjectId) throw new Error("Block " + (index + 1) + ": create or select an object first.");
+        const feature = { ...common, type: block.type === "boss" ? "boss" : block.type === "pocket" ? "cut" : "extrude",
           profile, height: n("height", 10), x: n("x", 0), y: n("y", 0), z: n("z", 0),
           rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1,
           ...(profile === "circle" ? { diameter: n("diameter", 20) } : { width: n("width", 40), depth: n("depth", 30) }) };
-        features.push(feature); lastCreated = features.length - 1; selected = [];
-        updateReporters(feature, variables);
+        if (isNewObject) {
+          const objectId = "object-" + (++objectCount);
+          feature.objectId = objectId;
+          addSceneObject(scene, {id:objectId,name:block.name||block.label||(block.type==="new-hole"?"Hole "+objectCount:"Solid "+objectCount),
+            mode:block.type==="new-hole"?"hole":"solid",profile,...(profile==="circle"?{diameter:feature.diameter}:{width:feature.width,depth:feature.depth}),
+            height:feature.height,position:{x:feature.x,y:feature.y,z:feature.z},rotation:{x:0,y:0,z:0},scale:{x:1,y:1,z:1},features:[feature]});
+          activeObjectId=objectId;selectedObjectIds=[objectId];
+        } else {
+          feature.objectId=activeObjectId;
+          const owner=scene.objects.find(object=>object.id===activeObjectId);
+          owner.features.push({...feature});
+        }
+        features.push(feature); lastCreated=features.length-1;selected=[lastCreated];
+        updateReporters(feature,variables);
       } else if (block.type === "fillet" || block.type === "chamfer") {
-        features.push({ ...common, type: block.type, radius: n("radius", 1) });
+        if (!activeObjectId) throw new Error("Block " + (index + 1) + ": create or select an object before finishing it.");
+        const feature={...common,type:block.type,radius:n("radius",1),objectId:activeObjectId};
+        features.push(feature);scene.objects.find(object=>object.id===activeObjectId).features.push({...feature});
       } else if (block.type === "select-all") {
         selected = features.map((f, j) => j).filter(j => features[j].type !== "fillet" && features[j].type !== "chamfer");
+        selectedObjectIds = scene.objects.map(object=>object.id);
+      } else if (block.type === "select-object") {
+        const query=String(block.objectId||block.name||"").trim();
+        const object=scene.objects.find(item=>item.id===query||item.name===query);
+        if(!object)throw new Error("Block "+(index+1)+": object not found: "+query);
+        activeObjectId=object.id;selectedObjectIds=[object.id];
+        selected=features.map((feature,j)=>feature.objectId===object.id?j:-1).filter(j=>j>=0);
+      } else if (block.type === "group" || block.type === "create-group") {
+        groupCount++;
+        groupSceneObjects(scene,selectedObjectIds,"group-"+groupCount);
+      } else if (block.type === "ungroup") {
+        const ids=new Set(selectedObjectIds);
+        scene.objects.filter(object=>ids.has(object.id)&&object.groupId).map(object=>object.groupId).forEach(id=>ungroupSceneObjects(scene,id));
+      } else if (block.type === "hide" || block.type === "show") {
+        setSceneVisibility(scene,selectedObjectIds,block.type==="show");
+      } else if (block.type === "set-mode") {
+        setSceneMode(scene,selectedObjectIds,block.mode==="hole"?"hole":"solid");
+      } else if (block.type === "delete-object") {
+        const removed=new Set(selectedObjectIds);
+        deleteSceneObjects(scene,selectedObjectIds);
+        for(let j=features.length-1;j>=0;j--)if(removed.has(features[j].objectId))features.splice(j,1);
+        selected=[];selectedObjectIds=[];
+        activeObjectId=scene.objects.at(-1)?.id??null;
+        lastCreated=features.length-1;
       } else if (block.type === "copy") {
         if (lastCreated < 0) throw new Error("Block " + (index + 1) + ": add a shape before copying it.");
-        const original = features[lastCreated];
-        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), name: (original.name || "Shape") + " Copy", type: original.type === "cut" ? "cut" : "boss",
+        const original = features[lastCreated], source=scene.objects.find(object=>object.id===original.objectId);
+        if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
+        const objectId="object-"+(++objectCount);
+        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), objectId, name: (original.name || "Shape") + " Copy", type: "boss",
           x: original.x + n("offsetX", 10), y: original.y + n("offsetY", 0), z: original.z + n("offsetZ", 0) };
-        features.push(duplicate); lastCreated = features.length - 1; selected = [];
+        addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:null,features:[{...duplicate,type:"extrude"}],
+          position:{x:duplicate.x,y:duplicate.y,z:duplicate.z}});
+        features.push(duplicate); lastCreated = features.length - 1; selected = [lastCreated];selectedObjectIds=[objectId];activeObjectId=objectId;
         updateReporters(duplicate, variables);
       } else if (block.type === "move" || block.type === "move-to") {
         const ids = targets();
@@ -168,12 +213,6 @@ export function compileCodeblocks(blocks) {
         const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c, parts=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
         const hex="#"+parts.map(q=>Math.round((q+m)*255).toString(16).padStart(2,"0")).join("");
         ids.forEach(j => { features[j].color = hex; });
-      } else if (block.type === "create-group") {
-        if (!features.length) throw new Error("Add shapes before creating a group.");
-        groupCount++;
-        features.forEach(f => { f.group = groupCount; });
-        selected = features.map((f,j)=>j).filter(j=>features[j].type!=="fillet"&&features[j].type!=="chamfer");
-        lastCreated = selected[selected.length - 1] ?? lastCreated;
       } else if (block.type === "position-reporter" || block.type === "size-reporter") {
         const f = features[lastCreated];
         if (!f) throw new Error("Add a shape before using a reporter block.");
