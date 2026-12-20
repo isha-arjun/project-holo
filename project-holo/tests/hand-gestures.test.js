@@ -45,3 +45,25 @@ test("smoothHandPoint applies an exponential moving average", () => {
   assert.deepEqual(smoothHandPoint({ x: 0, y: 0 }, { x: 1, y: 1 }, 0.25), { x: 0.25, y: 0.25 });
   assert.deepEqual(smoothHandPoint(null, { x: 0.4, y: 0.6 }), { x: 0.4, y: 0.6 });
 });
+
+function poseWithExtendedFingers() {
+  const points = Array.from({ length: 21 }, () => ({ x: 0.5, y: 0.5 }));
+  points[0] = { x: 0.5, y: 0.85 };
+  points[4] = { x: 0.18, y: 0.48 };
+  for (const [mcp, pip, tip, x] of [[5,6,8,0.32],[9,10,12,0.46],[13,14,16,0.60],[17,18,20,0.74]]) {
+    points[mcp] = { x, y: 0.58 };
+    points[pip] = { x, y: 0.43 };
+    points[tip] = { x, y: 0.16 };
+  }
+  return points;
+}
+
+test("recognizes an open palm when at least three fingers are extended", () => {
+  assert.equal(classifyHandGesture(poseWithExtendedFingers()).gesture, "open-palm");
+});
+
+test("does not mistake a closed hand for an open-palm navigation gesture", () => {
+  const points = poseWithExtendedFingers();
+  for (const tip of [8, 12, 16, 20]) points[tip] = { x: 0.5, y: 0.55 };
+  assert.equal(classifyHandGesture(points).gesture, "open");
+});
