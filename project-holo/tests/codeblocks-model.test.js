@@ -178,3 +178,18 @@ test("groups and ungroups only the selected objects",()=>{
   ]);
   assert.equal(result.scene.objects.every(o=>o.groupId===null),true);
 });
+
+test("copy duplicates the entire selected object feature history",()=>{
+  const result=compileCodeblocks([
+    {type:"base",width:40,depth:30,height:10},
+    {type:"boss",profile:"circle",diameter:8,height:5,x:5,z:10},
+    {type:"copy",offsetX:50}
+  ]);
+  assert.equal(result.scene.objects.length,2);
+  assert.equal(result.scene.objects[0].features.length,2);
+  assert.equal(result.scene.objects[1].features.length,2);
+  assert.equal(result.scene.objects[1].features[0].type,"extrude");
+  assert.equal(result.scene.objects[1].features[1].type,"boss");
+  assert.equal(result.scene.objects[1].features[0].x,50);
+  assert.equal(result.scene.objects[1].features[1].x,55);
+});
