@@ -48,7 +48,7 @@ const AXES = ["x","y","z"];
 function dimensionsOf(feature) {
   return feature.profile === "circle"
     ? [feature.diameter, feature.diameter, feature.height]
-    : [feature.width, feature.height, feature.depth];
+    : [feature.width, feature.depth, feature.height];
 }
 function updateReporters(feature, variables) {
   const [sx, sy, sz] = dimensionsOf(feature);
