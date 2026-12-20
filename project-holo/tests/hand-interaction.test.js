@@ -9,7 +9,7 @@ const hand = (x, gesture = "open") => {
 };
 
 test("measures the distance between two tracked wrists", () => {
-  assert.equal(getHandSpan(hand(0.2).landmarks, hand(0.8).landmarks), 0.6);
+  assert.ok(Math.abs(getHandSpan(hand(0.2).landmarks, hand(0.8).landmarks) - 0.6) < 1e-12);
 });
 
 test("returns a neutral zoom factor when the previous span is invalid", () => {
@@ -18,11 +18,11 @@ test("returns a neutral zoom factor when the previous span is invalid", () => {
 });
 
 test("moving both hands apart zooms the workspace in", () => {
-  assert.equal(getTwoHandZoomFactor(0.4, 0.5), 0.8);
+  assert.ok(Math.abs(getTwoHandZoomFactor(0.45, 0.5) - 0.9) < 1e-12);
 });
 
 test("moving both hands together zooms the workspace out", () => {
-  assert.equal(getTwoHandZoomFactor(0.5, 0.4), 1.25);
+  assert.ok(Math.abs(getTwoHandZoomFactor(0.5, 0.45) - (0.5 / 0.45)) < 1e-12);
 });
 
 test("limits a single frame zoom change to avoid camera jumps", () => {
