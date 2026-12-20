@@ -159,7 +159,7 @@ document.querySelector("#cadSave").addEventListener("click",()=>{if(!cadFeatures
 document.querySelector("#cadStep").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{status("WRITING STEP B-REP…");downloadBlob(cadSceneState?await cad.exportSceneSTEP(cadSceneState):await cad.exportSTEP(cadFeatures),"project-holo-model.step");status("STEP B-REP EXPORTED · READY FOR A CAD APPLICATION");}catch(e){status("STEP EXPORT FAILED · "+e.message);}});
 document.querySelector("#cadStl").addEventListener("click",async()=>{if(!cadFeatures.length){toast("Create a CAD solid first");return;}try{downloadBlob(cadSceneState?await cad.exportSceneSTL(cadSceneState):await cad.exportSTL(cadFeatures),"project-holo-model.stl");status("MESH EXPORTED AS STL");}catch(e){status("STL EXPORT FAILED · "+e.message);}});
 document.querySelector("#stlBtn").addEventListener("click",async()=>{if(cadFeatures.length){try{downloadBlob(cadSceneState?await cad.exportSceneSTL(cadSceneState):await cad.exportSTL(cadFeatures),"project-holo-model.stl");return;}catch(e){toast("STL export failed: "+e.message);return;}}if(!objects.length){toast("Add a solid before exporting STL");return;}const root=new THREE.Group();const selected=selectedId?[meshes.get(selectedId)]:[...meshes.values()];selected.forEach(m=>root.add(m.clone()));root.updateMatrixWorld(true);downloadBlob(new STLExporter().parse(root,{binary:true}),selectedId?"holo-component.stl":"holo-assembly.stl");});
-try{const saved=localStorage.getItem("project-holo-cad");if(saved){cadFeatures.push(...deserializeCADDocument(saved));renderHistory();rebuildCAD();}}catch(e){status("SAVED CAD MODEL COULD NOT LOAD · "+e.message);}
+try{const savedScene=localStorage.getItem("project-holo-cad-scene");if(savedScene){cadSceneState=deserializeCADScene(savedScene);cadFeatures.push(...cadSceneState.objects.flatMap(object=>object.features));renderHistory();cad.meshScene(cadSceneState).then(result=>{disposeCAD();cadBody=meshCAD(result);cadGroup.add(cadBody);fitView();}).catch(e=>status("SAVED CAD SCENE COULD NOT SOLVE · "+e.message));}else{const saved=localStorage.getItem("project-holo-cad");if(saved){cadFeatures.push(...deserializeCADDocument(saved));renderHistory();rebuildCAD();}}}catch(e){status("SAVED CAD MODEL COULD NOT LOAD · "+e.message);}
 
 const handToggle=document.querySelector("#handToggle"),handStatus=document.querySelector("#handStatus"),handVideo=document.querySelector("#handVideo"),handCursor=document.querySelector("#handCursor");
 let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0;
@@ -297,9 +297,9 @@ syncScene();
    if(pendingPreview){const next=pendingPreview;pendingPreview=null;if(next.revision===previewRevision)renderPreviewGeometry(next.program,next.revision);}
   }
  }
- function schedulePreview(features){
+ function schedulePreview(program){
   const revision=++previewRevision;clearTimeout(previewTimer);
-  previewTimer=setTimeout(()=>renderPreviewGeometry(features,revision),700);
+  previewTimer=setTimeout(()=>renderPreviewGeometry(program,revision),700);
  }
  function updatePreview(){
   if(!blocks.length){clearPreview();status.textContent="READY · ADD A BASE SOLID";preview.textContent="Add a BASE SOLID to begin.";status.className="cb-muted";return;}
