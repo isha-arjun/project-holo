@@ -5,13 +5,13 @@ import { STLExporter } from "three/addons/exporters/STLExporter.js";
 import { wrap } from "comlink";
 import CADWorker from "./cad.worker.js?worker";
 import { createObject,updateTransform,getObjectDimensions,serializeScene,deserializeScene } from "./scene-model.js";
-import { classifyHandGesture } from "./hand-gestures.js";
+import { classifyHandGesture, smoothHandPoint } from "./hand-gestures.js";
 import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";
 import { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
 import { compileCodeblocks, inspectCodeblockStructure } from "./codeblocks-model.js";
 
 const cad=wrap(new CADWorker()),cadFeatures=[];
-let cadBody=null,selectedId=null,dirty=false;
+let cadBody=null,selectedId=null,dirty=false,cadSceneState=null;
 const viewport=document.querySelector("#viewport"),scene=new THREE.Scene();
 scene.background=new THREE.Color("#07131e");
 const camera=new THREE.PerspectiveCamera(45,1,.1,1000);camera.position.set(8,7,10);
@@ -163,7 +163,7 @@ document.querySelector("#stlBtn").addEventListener("click",async()=>{if(cadFeatu
 try{const savedScene=localStorage.getItem("project-holo-cad-scene");if(savedScene){cadSceneState=deserializeCADScene(savedScene);cadFeatures.push(...cadSceneState.objects.flatMap(object=>object.features));renderHistory();cad.meshScene(cadSceneState).then(result=>{disposeCAD();cadBody=meshCAD(result);cadGroup.add(cadBody);fitView();}).catch(e=>status("SAVED CAD SCENE COULD NOT SOLVE · "+e.message));}else{const saved=localStorage.getItem("project-holo-cad");if(saved){cadFeatures.push(...deserializeCADDocument(saved));renderHistory();rebuildCAD();}}}catch(e){status("SAVED CAD MODEL COULD NOT LOAD · "+e.message);}
 
 const handToggle=document.querySelector("#handToggle"),handStatus=document.querySelector("#handStatus"),handVideo=document.querySelector("#handVideo"),handCursor=document.querySelector("#handCursor");
-let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0;
+let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0,smoothedHandPoint=null,handGesture="open",handMisses=0;
 function handStatusText(s){handStatus.textContent=s;}
 function handRay(p){pointer.x=(1-p.x)*2-1;pointer.y=-(p.y*2-1);raycaster.setFromCamera(pointer,camera);}
 function startDrag(p){handRay(p);const hits=raycaster.intersectObjects([...meshes.values()]);if(!hits.length)return false;const m=hits[0].object;select(m.userData.objectId);dragPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).normalize(),m.position.clone());const hit=new THREE.Vector3();if(!raycaster.ray.intersectPlane(dragPlane,hit))return false;dragOffset.copy(m.position).sub(hit);controls.enabled=false;return true;}
@@ -176,22 +176,54 @@ async function toggleHand(){
   try{
     const vision=await import("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/+esm");
     const fileset=await vision.FilesetResolver.forVisionTasks("https://cdn.jsdelivr.net/npm/@mediapipe/tasks-vision@0.10.14/wasm");
-    handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{baseOptions:{modelAssetPath:"https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task",delegate:"GPU"},runningMode:"VIDEO",numHands:1});
-    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:640},height:{ideal:480}},audio:false});handVideo.srcObject=cameraStream;await handVideo.play();handVideo.classList.add("active");handActive=true;handToggle.textContent="DISABLE HAND TRACKING";handStatusText("Active · Pinch thumb + index to grab a quick primitive.");handLoop();
+    const modelAssetPath="https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task";
+    const options={baseOptions:{modelAssetPath,delegate:"GPU"},runningMode:"VIDEO",numHands:1,minHandDetectionConfidence:.68,minHandPresenceConfidence:.65,minTrackingConfidence:.62};
+    try{handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,options);}
+    catch{handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{...options,baseOptions:{modelAssetPath,delegate:"CPU"}});}
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});handVideo.srcObject=cameraStream;await handVideo.play();handVideo.classList.add("active");handActive=true;smoothedHandPoint=null;handGesture="open";handMisses=0;handToggle.textContent="DISABLE HAND TRACKING";handStatusText("Active · Pinch thumb + index to grab. Hold steady to move.");handLoop();
   }catch(e){stopHand();handStatusText("Could not start: "+(e.message||"camera unavailable"));}finally{handToggle.disabled=false;}
 }
 function handLoop(){
-  if(!handActive)return;const now=performance.now();
-  if(handVideo.readyState>=2&&now-lastHandDetection>30){lastHandDetection=now;const result=handLandmarker.detectForVideo(handVideo,now),landmarks=result.landmarks?.[0];
-    if(landmarks){const index=landmarks[8],gesture=classifyHandGesture(landmarks).gesture,rect=viewport.getBoundingClientRect();handCursor.style.left=Math.max(0,Math.min(rect.width,(1-index.x)*rect.width))+"px";handCursor.style.top=Math.max(0,Math.min(rect.height,index.y*rect.height))+"px";handCursor.classList.add("visible");const pinch=gesture==="pinch";
-      if(pinch&&!wasPinching){wasPinching=startDrag(index);if(wasPinching)handStatusText("Pinching · Move to reposition.");}
-      else if(pinch&&wasPinching)moveDrag(index);
-      else if(!pinch&&wasPinching){stopDrag();handStatusText("Released · Pinch another component.");}
-      else{handRay(index);handStatusText("Hand detected · Pinch thumb + index to grab.");}
-    }else{handCursor.classList.remove("visible");if(wasPinching){stopDrag();handStatusText("Hand lost · Object released.");}}
-  }handFrame=requestAnimationFrame(handLoop);
+  if(!handActive)return;
+  const now=performance.now();
+  if(handVideo.readyState>=2&&now-lastHandDetection>32){
+    lastHandDetection=now;
+    const result=handLandmarker.detectForVideo(handVideo,now),landmarks=result.landmarks?.[0];
+    if(landmarks){
+      handMisses=0;
+      const index=landmarks[8],classification=classifyHandGesture(landmarks,handGesture);
+      if(classification.gesture!=="unknown")handGesture=classification.gesture;
+      smoothedHandPoint=smoothHandPoint(smoothedHandPoint,index,.38);
+      const rect=viewport.getBoundingClientRect(),point=smoothedHandPoint;
+      handCursor.style.left=Math.max(0,Math.min(rect.width,(1-point.x)*rect.width))+"px";
+      handCursor.style.top=Math.max(0,Math.min(rect.height,point.y*rect.height))+"px";
+      handCursor.classList.add("visible");
+      const pinch=handGesture==="pinch";
+      if(pinch&&!wasPinching){
+        wasPinching=startDrag(point);
+        handStatusText(wasPinching?"Pinch locked · Move to reposition.":"Pinch detected · Move over a component to grab it.");
+      }else if(pinch&&wasPinching){
+        moveDrag(point);
+      }else if(pinch&&!wasPinching){
+        startDrag(point) && (wasPinching=true);
+      }else if(!pinch&&wasPinching){
+        stopDrag();handStatusText("Released · Pinch another component.");
+      }else{
+        handRay(point);
+        handStatusText("Hand detected · Pinch thumb + index to grab.");
+      }
+    }else{
+      handMisses++;
+      if(handMisses>=3){
+        handCursor.classList.remove("visible");
+        smoothedHandPoint=null;handGesture="open";
+        if(wasPinching){stopDrag();handStatusText("Hand lost · Object released.");}
+      }
+    }
+  }
+  handFrame=requestAnimationFrame(handLoop);
 }
-function stopHand(){handActive=false;handCursor.classList.remove("visible");if(handFrame)cancelAnimationFrame(handFrame);stopDrag();if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
+function stopHand(){handActive=false;handCursor.classList.remove("visible");if(handFrame)cancelAnimationFrame(handFrame);stopDrag();smoothedHandPoint=null;handGesture="open";handMisses=0;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
 handToggle.addEventListener("click",toggleHand);
 window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cad[Symbol.for("Comlink.releaseProxy")]?.();});
 try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
