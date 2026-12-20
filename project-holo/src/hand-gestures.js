@@ -22,7 +22,9 @@ export function classifyHandGesture(landmarks, previousGesture = "open", calibra
   const handScale = Math.max(distance2D(wrist, middleMcp), 0.0001);
   const pinchRatio = pinchDistance / handScale;
   // Separate engage/release thresholds add hysteresis and prevent jitter.
-  const enterThreshold = calibration?.pinchEnterRatio ?? 0.30;\n  const releaseThreshold = calibration?.pinchReleaseRatio ?? 0.42;\n  const threshold = previousGesture === "pinch" ? releaseThreshold : enterThreshold;
+  const enterThreshold = calibration?.pinchEnterRatio ?? 0.30;
+  const releaseThreshold = calibration?.pinchReleaseRatio ?? 0.42;
+  const threshold = previousGesture === "pinch" ? releaseThreshold : enterThreshold;
   if (pinchRatio < threshold) {
     return { gesture: "pinch", pinchDistance, pinchRatio, handScale };
   }
