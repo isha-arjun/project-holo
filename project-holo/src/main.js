@@ -6,6 +6,7 @@ import { wrap } from "comlink";
 import CADWorker from "./cad.worker.js?worker";
 import { createObject,updateTransform,getObjectDimensions,serializeScene,deserializeScene } from "./scene-model.js";
 import { classifyHandGesture, smoothHandPoint } from "./hand-gestures.js";
+import { getHandSpan, getTwoHandZoomFactor, classifyTwoHandMode } from "./hand-interaction.js";
 import { getHandSkeletonSegments, mapHandPointToViewport } from "./hand-visuals.js";
 import { createFeature,serializeCADDocument,deserializeCADDocument } from "./cad-model.js";
 import { serializeCADScene, deserializeCADScene } from "./cad-scene.js";
@@ -212,7 +213,7 @@ function drawHandSkeletons(allHands=[]){
     ctx.restore();
   });
 }
-let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0,smoothedHandPoint=null,handGesture="open",handMisses=0;
+let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0,smoothedHandPoint=null,handGesture="open",handMisses=0,handGestureStates=[],previousTwoHandSpan=null;
 function handStatusText(s){handStatus.textContent=s;}
 function handRay(p){pointer.x=(1-p.x)*2-1;pointer.y=-(p.y*2-1);raycaster.setFromCamera(pointer,camera);}
 function startDrag(p){handRay(p);const hits=raycaster.intersectObjects([...meshes.values()]);if(!hits.length)return false;const m=hits[0].object;select(m.userData.objectId);dragPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).normalize(),m.position.clone());const hit=new THREE.Vector3();if(!raycaster.ray.intersectPlane(dragPlane,hit))return false;dragOffset.copy(m.position).sub(hit);controls.enabled=false;return true;}
@@ -241,39 +242,64 @@ function handLoop(){
     drawHandSkeletons(allHands);
     if(landmarks){
       handMisses=0;
-      const index=landmarks[8],classification=classifyHandGesture(landmarks,handGesture);
-      if(classification.gesture!=="unknown")handGesture=classification.gesture;
+      const gestures=allHands.map((hand,index)=>{
+        const previous=handGestureStates[index]||"open";
+        const next=classifyHandGesture(hand,previous).gesture;
+        handGestureStates[index]=next==="unknown"?previous:next;
+        return {landmarks:hand,gesture:handGestureStates[index]};
+      });
+      handGesture=gestures[0]?.gesture||"open";
+      const mode=classifyTwoHandMode(gestures);
+      const index=landmarks[8];
       smoothedHandPoint=smoothHandPoint(smoothedHandPoint,index,.38);
       const rect=viewport.getBoundingClientRect(),point=mapHandPointToViewport(smoothedHandPoint,rect.width,rect.height);
       handCursor.style.left=point.x+"px";handCursor.style.top=point.y+"px";
       handCursor.classList.add("visible");handCursor.classList.toggle("pinching",handGesture==="pinch");
       handHud?.classList.add("active");
-      const pinch=handGesture==="pinch";
-      if(pinch&&!wasPinching){
-        wasPinching=startDrag(smoothedHandPoint);
-        handStatusText(wasPinching?"PINCH LOCKED · MOVE TO REPOSITION":"PINCH DETECTED · MOVE OVER A COMPONENT TO GRAB");
-      }else if(pinch&&wasPinching){
-        moveDrag(smoothedHandPoint);
-      }else if(!pinch&&wasPinching){
-        stopDrag();handStatusText("RELEASED · PINCH TO GRAB ANOTHER COMPONENT");
+      if(mode==="workspace-zoom"){
+        if(wasPinching)stopDrag();
+        const span=getHandSpan(allHands[0],allHands[1]);
+        if(span!==null&&previousTwoHandSpan!==null){
+          const factor=getTwoHandZoomFactor(previousTwoHandSpan,span);
+          const offset=camera.position.clone().sub(controls.target);
+          const nextDistance=THREE.MathUtils.clamp(offset.length()*factor,controls.minDistance,controls.maxDistance);
+          camera.position.copy(controls.target).add(offset.normalize().multiplyScalar(nextDistance));
+        }
+        previousTwoHandSpan=span;
+        handStatusText("TWO-HAND ZOOM · MOVE BOTH PINCHED HANDS APART / TOGETHER");
       }else{
-        handRay(smoothedHandPoint);
-        handStatusText(allHands.length>1?"2 HANDS TRACKED · PINCH TO GRAB":"HAND TRACKED · PINCH THUMB + INDEX TO GRAB");
+        previousTwoHandSpan=null;
+        const pinch=mode==="object-grab";
+        if(pinch&&!wasPinching){
+          wasPinching=startDrag(smoothedHandPoint);
+          handStatusText(wasPinching?"PINCH LOCKED · MOVE TO REPOSITION":"PINCH DETECTED · MOVE OVER A COMPONENT TO GRAB");
+        }else if(pinch&&wasPinching){
+          moveDrag(smoothedHandPoint);
+        }else if(!pinch&&wasPinching){
+          stopDrag();handStatusText("RELEASED · PINCH TO GRAB ANOTHER COMPONENT");
+        }else{
+          handRay(smoothedHandPoint);
+          handStatusText(allHands.length>1?"2 HANDS TRACKED · PINCH ONE HAND TO GRAB":"HAND TRACKED · PINCH THUMB + INDEX TO GRAB");
+        }
       }
-      if(handHud){const count=allHands.length;handHud.querySelector("[data-hand-count]").textContent=count+" HAND"+(count===1?"":"S")+" TRACKED";handHud.querySelector("[data-gesture-state]").textContent=handGesture==="pinch"?"PINCH / GRAB":"OPEN / AIM";}
+      if(handHud){
+        const count=allHands.length;
+        handHud.querySelector("[data-hand-count]").textContent=count+" HAND"+(count===1?"":"S")+" TRACKED";
+        handHud.querySelector("[data-gesture-state]").textContent=mode==="workspace-zoom"?"TWO-HAND / ZOOM":handGesture==="pinch"?"PINCH / GRAB":"OPEN / AIM";
+      }
     }else{
       handMisses++;
       if(handMisses>=3){
         handCursor.classList.remove("visible","pinching");drawHandSkeletons([]);
         handHud?.classList.remove("active");
-        smoothedHandPoint=null;handGesture="open";
+        smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;
         if(wasPinching){stopDrag();handStatusText("HAND LOST · OBJECT RELEASED");}
       }
     }
   }
   handFrame=requestAnimationFrame(handLoop);
 }
-function stopHand(){handActive=false;handCursor.classList.remove("visible","pinching");handHud?.classList.remove("active");drawHandSkeletons([]);if(handFrame)cancelAnimationFrame(handFrame);stopDrag();smoothedHandPoint=null;handGesture="open";handMisses=0;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
+function stopHand(){handActive=false;handCursor.classList.remove("visible","pinching");handHud?.classList.remove("active");drawHandSkeletons([]);if(handFrame)cancelAnimationFrame(handFrame);stopDrag();smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;handMisses=0;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
 handToggle.addEventListener("click",toggleHand);
 window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cad[Symbol.for("Comlink.releaseProxy")]?.();});
 try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
