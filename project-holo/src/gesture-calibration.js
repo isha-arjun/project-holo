@@ -21,7 +21,7 @@ function median(values) {
 export function createGestureCalibration(pinchSamples, openSamples) {
   if(!Array.isArray(pinchSamples)||!Array.isArray(openSamples)||pinchSamples.length<10||openSamples.length<10)return null;
   const pinch=median(pinchSamples), open=median(openSamples);
-  if(pinch===null||open===null||pinch>=open)return null;
+  if(pinch===null||open===null||pinch>0.5||open<1.08||pinch>=open)return null;
   const pinchEnterRatio=Math.max(0.12,Math.min(0.38,pinch*1.35));
   const pinchReleaseRatio=Math.max(pinchEnterRatio+0.04,Math.min(0.5,pinchEnterRatio*1.4));
   const openPalmExtensionRatio=Math.max(1.04,Math.min(1.25,open*0.94));
