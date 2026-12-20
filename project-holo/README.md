@@ -13,7 +13,7 @@ PROJECT HOLO is a browser-based, cinematic CAD workbench. It combines a holograp
 - OpenCascade geometry computation in a dedicated Web Worker so the viewport remains responsive
 - Three.js spatial viewport with orbit, zoom, selection, PBR materials, illuminated edges, grid and transform controls
 - Optional MediaPipe hand tracking for experimental grab-and-move interaction
-- Local browser persistence for CAD feature history and scene objects
+- Visual Codeblocks Studio with draggable/reorderable blocks, repeat loops (including nested loops), named variables, and loop-index-driven dimensions\n- Codeblocks compile into the same editable CAD feature history and OpenCascade geometry pipeline\n- Local browser persistence for CAD feature history and scene objects
 
 ## Run locally
 
@@ -37,7 +37,7 @@ npm run preview
 2. Set dimensions in millimetres and create the base extrusion.
 3. Add a boss to fuse another extrusion into the solid, or create a pocket to subtract a tool.
 4. Apply an edge fillet or chamfer.
-5. Export STEP to preserve exact B-rep geometry for compatible CAD software, or STL for a triangulated mesh.
+5. Export STEP to preserve exact B-rep geometry for compatible CAD software, or STL for a triangulated mesh.\n\n## Visual programming workflow\n\n1. Open **CODEBLOCKS** in the top bar.\n2. Add a **BASE SOLID**, then add geometry blocks such as boss, pocket, fillet, or chamfer.\n3. Drag a block's handle to reorder it, or use the arrow controls for keyboard/touch-friendly movement.\n4. Add **REPEAT N TIMES** and **END REPEAT** around features to generate repeated geometry. Loops can be nested up to four levels.\n5. Add **SET VARIABLE** blocks and reference values in dimensions with `$name`. Repeat blocks expose a configurable index variable (default `$i`); simple one-operator expressions such as `$i * $spacing` are supported.\n6. Run the program to compile the blocks into the existing parametric CAD feature tree. The compiler limits loops to 50 iterations and generated output to 200 features.
 
 All CAD calculations run in a Web Worker using Replicad/OpenCascade. The kernel is loaded on demand. Large models and complex edge operations may take longer, especially on lower-powered computers.
 
@@ -57,4 +57,4 @@ AI is deliberately deferred until the CAD core is stable. Future possibilities i
 npm test
 ```
 
-The tests cover scene-data validation, gesture classification, CAD feature validation, feature-history ordering, and CAD document serialization. They do not replace browser-level testing of the OpenCascade WebAssembly kernel.
+The tests cover scene-data validation, gesture classification, CAD feature validation, feature-history ordering, CAD document serialization, and Codeblocks loop/variable compilation. They do not replace browser-level testing of the OpenCascade WebAssembly kernel.
