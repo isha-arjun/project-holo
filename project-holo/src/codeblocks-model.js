@@ -116,7 +116,7 @@ export function compileCodeblocks(blocks) {
       } else if (block.type === "copy") {
         if (lastCreated < 0) throw new Error("Block " + (index + 1) + ": add a shape before copying it.");
         const original = features[lastCreated];
-        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), name: (original.name || "Shape") + " Copy", type: "boss",
+        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), name: (original.name || "Shape") + " Copy", type: original.type === "cut" ? "cut" : "boss",
           x: original.x + n("offsetX", 10), y: original.y + n("offsetY", 0), z: original.z + n("offsetZ", 0) };
         features.push(duplicate); lastCreated = features.length - 1; selected = [];
         updateReporters(duplicate, variables);
