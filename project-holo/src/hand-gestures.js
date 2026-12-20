@@ -6,7 +6,7 @@ function validPoint(point) {
   return point && Number.isFinite(point.x) && Number.isFinite(point.y);
 }
 
-export function classifyHandGesture(landmarks, previousGesture = "open") {
+export function classifyHandGesture(landmarks, previousGesture = "open", calibration = null) {
   if (!Array.isArray(landmarks) || landmarks.length < 21) {
     return { gesture: "unknown", pinchDistance: null, pinchRatio: null };
   }
@@ -22,7 +22,7 @@ export function classifyHandGesture(landmarks, previousGesture = "open") {
   const handScale = Math.max(distance2D(wrist, middleMcp), 0.0001);
   const pinchRatio = pinchDistance / handScale;
   // Separate engage/release thresholds add hysteresis and prevent jitter.
-  const threshold = previousGesture === "pinch" ? 0.42 : 0.30;
+  const enterThreshold = calibration?.pinchEnterRatio ?? 0.30;\n  const releaseThreshold = calibration?.pinchReleaseRatio ?? 0.42;\n  const threshold = previousGesture === "pinch" ? releaseThreshold : enterThreshold;
   if (pinchRatio < threshold) {
     return { gesture: "pinch", pinchDistance, pinchRatio, handScale };
   }
@@ -32,7 +32,7 @@ export function classifyHandGesture(landmarks, previousGesture = "open") {
   const fingerPairs = [[6, 8], [10, 12], [14, 16], [18, 20]];
   const extendedFingers = fingerPairs.filter(([pip, tip]) =>
     validPoint(landmarks[pip]) && validPoint(landmarks[tip]) &&
-    distance2D(wrist, landmarks[tip]) > distance2D(wrist, landmarks[pip]) * 1.12
+    distance2D(wrist, landmarks[tip]) > distance2D(wrist, landmarks[pip]) * (calibration?.openPalmExtensionRatio ?? 1.12)
   ).length;
   return {
     gesture: extendedFingers >= 3 ? "open-palm" : "open",
