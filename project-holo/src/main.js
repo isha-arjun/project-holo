@@ -213,7 +213,7 @@ function drawHandSkeletons(allHands=[]){
     ctx.restore();
   });
 }
-let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0,smoothedHandPoint=null,handGesture="open",handMisses=0,handGestureStates=[],previousTwoHandSpan=null;
+let handLandmarker=null,cameraStream=null,handActive=false,handFrame=null,wasPinching=false,dragPlane=null,dragOffset=new THREE.Vector3(),lastHandDetection=0,smoothedHandPoint=null,handGesture="open",handMisses=0,handGestureStates=[],previousTwoHandSpan=null,previousOrbitPoint=null;
 function handStatusText(s){handStatus.textContent=s;}
 function handRay(p){pointer.x=(1-p.x)*2-1;pointer.y=-(p.y*2-1);raycaster.setFromCamera(pointer,camera);}
 function startDrag(p){handRay(p);const hits=raycaster.intersectObjects([...meshes.values()]);if(!hits.length)return false;const m=hits[0].object;select(m.userData.objectId);dragPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()).normalize(),m.position.clone());const hit=new THREE.Vector3();if(!raycaster.ray.intersectPlane(dragPlane,hit))return false;dragOffset.copy(m.position).sub(hit);controls.enabled=false;return true;}
@@ -258,6 +258,7 @@ function handLoop(){
       handHud?.classList.add("active");
       if(mode==="workspace-zoom"){
         if(wasPinching)stopDrag();
+        previousOrbitPoint=null;
         const span=getHandSpan(allHands[0],allHands[1]);
         if(span!==null&&previousTwoHandSpan!==null){
           const factor=getTwoHandZoomFactor(previousTwoHandSpan,span);
@@ -267,8 +268,26 @@ function handLoop(){
         }
         previousTwoHandSpan=span;
         handStatusText("TWO-HAND ZOOM · MOVE BOTH PINCHED HANDS APART / TOGETHER");
+      }else if(mode==="workspace-orbit"){
+        if(wasPinching)stopDrag();
+        previousTwoHandSpan=null;
+        if(previousOrbitPoint){
+          const dx=(point.x-previousOrbitPoint.x)/Math.max(rect.width,1);
+          const dy=(point.y-previousOrbitPoint.y)/Math.max(rect.height,1);
+          const offset=camera.position.clone().sub(controls.target);
+          const spherical=new THREE.Spherical().setFromVector3(offset);
+          spherical.theta-=dx*Math.PI*2.2;
+          spherical.phi-=dy*Math.PI*1.5;
+          spherical.phi=THREE.MathUtils.clamp(spherical.phi,.08,Math.PI-.08);
+          camera.position.copy(controls.target).add(spherical.makeSafe().toVector3());
+          camera.lookAt(controls.target);
+          controls.update();
+        }
+        previousOrbitPoint={x:point.x,y:point.y};
+        handStatusText("OPEN-PALM ORBIT · MOVE YOUR HAND TO ROTATE THE VIEW");
       }else{
         previousTwoHandSpan=null;
+        previousOrbitPoint=null;
         const pinch=mode==="object-grab";
         if(pinch&&!wasPinching){
           wasPinching=startDrag(smoothedHandPoint);
@@ -282,24 +301,27 @@ function handLoop(){
           handStatusText(allHands.length>1?"2 HANDS TRACKED · PINCH ONE HAND TO GRAB":"HAND TRACKED · PINCH THUMB + INDEX TO GRAB");
         }
       }
+      handCursor.classList.toggle("orbiting",mode==="workspace-orbit");
+      const cursorLabel=handCursor.querySelector("span");
+      if(cursorLabel)cursorLabel.textContent=mode==="workspace-orbit"?"HOLO POINTER · ORBIT VIEW":mode==="workspace-zoom"?"HOLO POINTER · TWO-HAND ZOOM":"HOLO POINTER · PINCH TO GRAB";
       if(handHud){
         const count=allHands.length;
         handHud.querySelector("[data-hand-count]").textContent=count+" HAND"+(count===1?"":"S")+" TRACKED";
-        handHud.querySelector("[data-gesture-state]").textContent=mode==="workspace-zoom"?"TWO-HAND / ZOOM":handGesture==="pinch"?"PINCH / GRAB":"OPEN / AIM";
+        handHud.querySelector("[data-gesture-state]").textContent=mode==="workspace-zoom"?"TWO-HAND / ZOOM":mode==="workspace-orbit"?"OPEN PALM / ORBIT":handGesture==="pinch"?"PINCH / GRAB":"OPEN / AIM";
       }
     }else{
       handMisses++;
       if(handMisses>=3){
-        handCursor.classList.remove("visible","pinching");drawHandSkeletons([]);
+        handCursor.classList.remove("visible","pinching","orbiting");drawHandSkeletons([]);
         handHud?.classList.remove("active");
-        smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;
+        smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;previousOrbitPoint=null;
         if(wasPinching){stopDrag();handStatusText("HAND LOST · OBJECT RELEASED");}
       }
     }
   }
   handFrame=requestAnimationFrame(handLoop);
 }
-function stopHand(){handActive=false;handCursor.classList.remove("visible","pinching");handHud?.classList.remove("active");drawHandSkeletons([]);if(handFrame)cancelAnimationFrame(handFrame);stopDrag();smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;handMisses=0;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
+function stopHand(){handActive=false;handCursor.classList.remove("visible","pinching","orbiting");handHud?.classList.remove("active");drawHandSkeletons([]);if(handFrame)cancelAnimationFrame(handFrame);stopDrag();smoothedHandPoint=null;handGesture="open";handGestureStates=[];previousTwoHandSpan=null;handMisses=0;if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cameraStream=null;handVideo.srcObject=null;handVideo.classList.remove("active");if(handLandmarker){handLandmarker.close();handLandmarker=null;}handToggle.textContent="ACTIVATE HAND TRACKING";handStatusText("Camera off · Processing stays on this device.");}
 handToggle.addEventListener("click",toggleHand);
 window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cad[Symbol.for("Comlink.releaseProxy")]?.();});
 try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
