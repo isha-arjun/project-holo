@@ -2,7 +2,8 @@ import opencascade from "replicad-opencascadejs";
 import opencascadeWasm from "replicad-opencascadejs/wasm?url";
 import { expose } from "comlink";
 import { setOC,drawRectangle,drawCircle,makeCylinder } from "replicad";
-import { validateFeatureHistory } from "./cad-model.js";\nimport { validateCADScene, resolveSceneGroups } from "./cad-scene.js";
+import { validateFeatureHistory } from "./cad-model.js";
+import { validateCADScene, resolveSceneGroups } from "./cad-scene.js";
 let kernelReady;
 function initKernel(){
   if(!kernelReady)kernelReady=opencascade({locateFile:()=>opencascadeWasm}).then(OC=>{setOC(OC);return true;});
@@ -63,8 +64,6 @@ async function meshScene(scene){
 }
 async function exportSceneSTEP(scene){
   await initKernel();
-  const items=await buildSceneShapes(scene);
-  if(!items.length)throw new Error("The scene has no visible geometry to export.");
   const shapes=[];
   for(const group of resolveSceneGroups(scene)){
     let shape=null;
@@ -73,6 +72,7 @@ async function exportSceneSTEP(scene){
     else if(group.holes.length)shape=await buildShape(group.holes[0].features);
     if(shape)shapes.push(shape);
   }
+  if(!shapes.length)throw new Error("The scene has no visible geometry to export.");
   const combined=shapes.slice(1).reduce((acc,shape)=>acc.fuse(shape),shapes[0]);
   return combined.blobSTEP();
 }
@@ -91,6 +91,7 @@ async function exportSceneSTL(scene){
   const combined=shapes.slice(1).reduce((acc,shape)=>acc.fuse(shape),shapes[0]);
   return combined.blobSTL({tolerance:0.08,angularTolerance:15});
 }
-\nasync function exportSTEP(features){return (await buildShape(features)).blobSTEP();}
+
+async function exportSTEP(features){return (await buildShape(features)).blobSTEP();}
 async function exportSTL(features){return (await buildShape(features)).blobSTL({tolerance:0.08,angularTolerance:15});}
 expose({meshCAD,meshScene,exportSTEP,exportSTL,exportSceneSTEP,exportSceneSTL});
