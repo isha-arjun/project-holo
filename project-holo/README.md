@@ -75,3 +75,8 @@ npm test
 ```
 
 Tests cover scene-data validation, gesture classification, CAD feature validation, feature-history ordering, CAD document serialization, and Codeblocks compilation, nesting, and variable expressions. Unit tests do not replace browser-level testing of the OpenCascade WebAssembly kernel.
+
+
+## Gesture Calibration Lab
+
+The Gesture Calibration Lab lets a user tune pinch and open-palm recognition for their own camera framing and hand proportions. Activate hand tracking, capture a pinch pose and an open-palm pose (20 frames each), then apply the calibration. The resulting thresholds are stored in the browser's local storage and remain on that device. Reset restores the default thresholds. Camera frames and calibration samples are processed locally in the browser; calibration samples are not uploaded.
