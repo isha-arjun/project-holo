@@ -230,7 +230,7 @@ async function toggleHand(){
     const options={baseOptions:{modelAssetPath,delegate:"GPU"},runningMode:"VIDEO",numHands:2,minHandDetectionConfidence:.58,minHandPresenceConfidence:.58,minTrackingConfidence:.58};
     try{handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,options);}
     catch{handLandmarker=await vision.HandLandmarker.createFromOptions(fileset,{...options,baseOptions:{modelAssetPath,delegate:"CPU"}});}
-    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});handVideo.srcObject=cameraStream;await handVideo.play();handVideo.classList.add("active");handActive=true;smoothedHandPoint=null;handGesture="open";handMisses=0;handToggle.textContent="DISABLE HAND TRACKING";handStatusText("Active · Pinch thumb + index to grab. Hold steady to move.");handLoop();
+    cameraStream=await navigator.mediaDevices.getUserMedia({video:{facingMode:"user",width:{ideal:960},height:{ideal:720},frameRate:{ideal:30,max:30}},audio:false});handVideo.srcObject=cameraStream;await handVideo.play();handVideo.classList.add("active");handActive=true;smoothedHandPoint=null;handGesture="open";handMisses=0;previousTwoHandSpan=null;previousOrbitPoint=null;handToggle.textContent="DISABLE HAND TRACKING";handStatusText("Active · Pinch thumb + index to grab. Hold steady to move.");handLoop();
   }catch(e){stopHand();handStatusText("Could not start: "+(e.message||"camera unavailable"));}finally{handToggle.disabled=false;}
 }
 function handLoop(){
@@ -279,7 +279,7 @@ function handLoop(){
           spherical.theta-=dx*Math.PI*2.2;
           spherical.phi-=dy*Math.PI*1.5;
           spherical.phi=THREE.MathUtils.clamp(spherical.phi,.08,Math.PI-.08);
-          camera.position.copy(controls.target).add(spherical.makeSafe().toVector3());
+          camera.position.copy(controls.target).add(new THREE.Vector3().setFromSpherical(spherical.makeSafe()));
           camera.lookAt(controls.target);
           controls.update();
         }
