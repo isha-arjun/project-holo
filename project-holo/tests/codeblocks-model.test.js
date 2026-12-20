@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { compileCodeblocks } from "../src/codeblocks-model.js";
+import { compileCodeblocks, inspectCodeblockStructure } from "../src/codeblocks-model.js";
 
 test("compiles visual blocks into a base extrusion and pocket", () => {
   const result = compileCodeblocks([
@@ -64,4 +64,28 @@ test("supports expressions that combine a loop index and a named variable", () =
     {type:"repeat-end"}
   ]);
   assert.deepEqual(result.slice(1).map(feature=>feature.x),[14,28]);
+});
+
+test("reports nesting depth and matching loop boundaries for visual block indentation", () => {
+  const { depths, pairs, errors } = inspectCodeblockStructure([
+    {type:"base"},
+    {type:"repeat-start"},
+    {type:"boss"},
+    {type:"repeat-start"},
+    {type:"pocket"},
+    {type:"repeat-end"},
+    {type:"repeat-end"}
+  ]);
+  assert.deepEqual(depths,[0,0,1,1,2,1,0]);
+  assert.deepEqual(pairs,[[1,6],[3,5]]);
+  assert.deepEqual(errors,[]);
+});
+
+test("reports unmatched loop boundaries without crashing the visual editor", () => {
+  const { errors } = inspectCodeblockStructure([
+    {type:"repeat-end"},
+    {type:"repeat-start"},
+    {type:"boss"}
+  ]);
+  assert.deepEqual(errors.map(error=>error.index),[0,1]);
 });
