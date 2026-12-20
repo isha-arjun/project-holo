@@ -33,7 +33,13 @@ body{background:radial-gradient(ellipse at 52% 48%,#153b51 0,#091b2b 43%,#02060d
 .stage-label strong{font-size:13px;letter-spacing:.22em}
 .viewport-readout{position:absolute;z-index:2;right:18px;top:18px;display:grid;gap:7px;text-align:right;color:#75a9bc;font-size:9px;letter-spacing:.12em;pointer-events:none}
 .viewport-readout b{color:#8df8ff;font-weight:700;margin-left:8px}
-.hand-cursor{display:none;position:absolute;z-index:4;left:50%;top:50%;pointer-events:none;transform:translate(-50%,-50%);color:#a8fbff;font-size:8px;letter-spacing:.18em;text-shadow:0 0 12px #42eaff}
+.hand-skeleton-overlay{position:absolute;inset:0;z-index:3;pointer-events:none}
+.hand-cursor{display:none;position:absolute;z-index:5;left:50%;top:50%;pointer-events:none;transform:translate(-50%,-50%);color:#a8fbff;font-size:8px;letter-spacing:.18em;text-shadow:0 0 12px #42eaff;white-space:nowrap}
+.hand-cursor.pinching i{border-color:#fff1a8;box-shadow:0 0 25px #ffd76b,inset 0 0 14px #ffd76b88}
+.hand-hud{position:absolute;z-index:4;right:18px;bottom:44px;display:none;gap:8px;flex-wrap:wrap;justify-content:flex-end;max-width:260px;pointer-events:none}
+.hand-hud.active{display:flex}
+.hand-hud span{padding:6px 9px;border:1px solid #61eaff66;border-radius:4px;background:#061522d9;color:#a8f7ff;font-size:8px;letter-spacing:.13em;box-shadow:0 0 14px #36cde51c}
+.hand-hud b{color:#fff;font-weight:700}
 .hand-cursor.visible{display:flex;align-items:center;flex-direction:column;gap:6px}
 .hand-cursor i{width:28px;height:28px;border:1px solid #8efaff;border-radius:50%;box-shadow:0 0 18px #49eaff,inset 0 0 12px #49eaff66;position:relative}
 .hand-cursor i:before,.hand-cursor i:after{content:"";position:absolute;background:#8efaff;left:50%;top:50%;transform:translate(-50%,-50%)}
@@ -112,7 +118,8 @@ button{letter-spacing:.04em}
     <div id="viewport"></div>
     <div class="stage-label"><strong>HOLO / SPATIAL VIEWPORT</strong>TRUE SOLID GEOMETRY · MM</div>
     <div class="viewport-readout"><span>RENDER CORE <b>ACTIVE</b></span><span>PROJECTION <b>3D / PBR</b></span><span>SNAP <b>0.1 m</b></span></div>
-    <div class="hand-cursor" id="handCursor"><i></i><span>HOLO POINTER</span></div>
+    <div class="hand-cursor" id="handCursor"><i></i><span>HOLO POINTER · PINCH TO GRAB</span></div>
+    <div class="hand-hud" id="handHud" aria-live="polite"><span data-hand-count>0 HANDS TRACKED</span><span data-gesture-state>OPEN / AIM</span><span>PINCH · GRAB / MOVE</span></div>
     <div class="axis">X <span style="color:#ff8b8b">●</span> &nbsp; Y <span style="color:#8cffbd">●</span> &nbsp; Z <span style="color:#79baff">●</span></div>
     <div class="empty" id="emptyState"><strong>WORKSPACE READY</strong><span>Instantiate a component to begin engineering.</span></div>
     <div class="stage-help">ORBIT: DRAG &nbsp;·&nbsp; ZOOM: SCROLL &nbsp;·&nbsp; SELECT: CLICK &nbsp;·&nbsp; GIZMO: TRANSLATE / ROTATE / SCALE</div>
