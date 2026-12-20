@@ -89,3 +89,54 @@ test("reports unmatched loop boundaries without crashing the visual editor", () 
   ]);
   assert.deepEqual(errors.map(error=>error.index),[0,1]);
 });
+
+test("supports the complete Tinkercad-style Modify command set", () => {
+  const result = compileCodeblocks([
+    {type:"base",profile:"rectangle",width:20,depth:10,height:5},
+    {type:"move",x:5,y:2,z:1},
+    {type:"move-to",x:10,y:8,z:3},
+    {type:"rotate",axis:"z",angle:90},
+    {type:"scale",factor:2},
+    {type:"scale-xyz",x:2,y:1.5,z:3},
+    {type:"set-size",width:80,depth:30,height:30},
+    {type:"set-color-rgb",r:100,g:20,b:0},
+    {type:"set-color-hsb",h:180,s:50,b:75},
+    {type:"set-color",color:"#ff8800"},
+    {type:"create-group"}
+  ]);
+  assert.equal(result[0].x,10);
+  assert.equal(result[0].y,8);
+  assert.equal(result[0].z,3);
+  assert.equal(result[0].rotationZ,90);
+  assert.equal(result[0].width,80);
+  assert.equal(result[0].depth,30);
+  assert.equal(result[0].height,30);
+  assert.equal(result[0].scaleX,2);
+  assert.equal(result[0].scaleY,1.5);
+  assert.equal(result[0].scaleZ,3);
+  assert.equal(result[0].color,"#ff8800");
+});
+test("copy duplicates the previous object as an additive solid", () => {
+  const result = compileCodeblocks([
+    {type:"base",profile:"circle",diameter:10,height:5},
+    {type:"move",x:12,y:0,z:0},
+    {type:"copy"},
+  ]);
+  assert.equal(result.length,2);
+  assert.equal(result[1].type,"boss");
+  assert.equal(result[1].x,12);
+  assert.equal(result[1].diameter,10);
+});
+test("position and size reporters return object measurements", () => {
+  const result = compileCodeblocks([
+    {type:"base",width:20,depth:10,height:5},
+    {type:"move-to",x:7,y:8,z:9},
+    {type:"setvar",name:"left",value:"$position_x_min"},
+    {type:"setvar",name:"widthValue",value:"$size_x"}
+  ]);
+  assert.equal(result[0].x,7);
+  assert.equal(result[0].y,8);
+  assert.equal(result[0].z,9);
+  assert.equal(result.reporters.position_x_min, -3);
+  assert.equal(result.reporters.size_x,20);
+});
