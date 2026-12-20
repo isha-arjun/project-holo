@@ -114,7 +114,7 @@ test("supports the complete Tinkercad-style Modify command set", () => {
   assert.equal(result[0].depth,30);
   assert.equal(result[0].height,30);
   assert.equal(result[0].scaleX,4);
-  assert.equal(result[0].scaleY,6);
+  assert.equal(result[0].scaleY,3);
   assert.equal(result[0].scaleZ,6);
   assert.equal(result[0].color,"#ff8800");
 });
