@@ -43,3 +43,11 @@ test("missing or invalid hand data safely falls back to aim", () => {
   assert.equal(getHandSpan(null, hand(0.8).landmarks), null);
   assert.equal(classifyTwoHandMode([]), "aim");
 });
+
+test("an open palm enters workspace orbit mode", () => {
+  assert.equal(classifyTwoHandMode([hand(0.2, "open-palm")]), "workspace-orbit");
+});
+
+test("two pinches take priority over the orbit gesture", () => {
+  assert.equal(classifyTwoHandMode([hand(0.2, "open-palm"), hand(0.8, "pinch")]), "object-grab");
+});
