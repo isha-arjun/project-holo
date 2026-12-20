@@ -43,14 +43,38 @@ function findLoopEnd(blocks, start) {
   throw new Error("Block " + (start + 1) + ": missing REPEAT END block.");
 }
 
+const MODIFY_TYPES = new Set(["select-all","move","move-to","rotate","scale","scale-xyz","set-size","copy","set-color","set-color-rgb","set-color-hsb","create-group","position-reporter","size-reporter"]);
+const AXES = ["x","y","z"];
+function dimensionsOf(feature) {
+  return feature.profile === "circle"
+    ? [feature.diameter, feature.diameter, feature.height]
+    : [feature.width, feature.height, feature.depth];
+}
+function updateReporters(feature, variables) {
+  const [sx, sy, sz] = dimensionsOf(feature);
+  variables.position_x_min = Number(feature.x || 0) - sx / 2;
+  variables.position_x_max = Number(feature.x || 0) + sx / 2;
+  variables.position_y_min = Number(feature.y || 0) - sy / 2;
+  variables.position_y_max = Number(feature.y || 0) + sy / 2;
+  variables.position_z_min = Number(feature.z || 0);
+  variables.position_z_max = Number(feature.z || 0) + sz;
+  variables.size_x = sx; variables.size_y = sy; variables.size_z = sz;
+}
+function setDimension(feature, axis, value) {
+  if (feature.profile === "circle" && (axis === "width" || axis === "depth")) {
+    feature.diameter = value;
+  } else feature[axis] = value;
+}
 export function compileCodeblocks(blocks) {
   if (!Array.isArray(blocks) || !blocks.length) throw new Error("Add at least one block to your program.");
   const features = [], variables = Object.create(null);
+  let selected = [], lastCreated = -1, groupCount = 0;
+  const targets = () => selected.length ? selected : lastCreated >= 0 ? [lastCreated] : [];
   function execute(start, end, depth = 0) {
     if (depth > 4) throw new Error("Loops can only be nested four levels deep.");
     for (let i = start; i < end; i++) {
       const block = blocks[i], index = i;
-      if (!block || (!FEATURE_TYPES.has(block.type) && !CONTROL_TYPES.has(block.type))) throw new Error("Block " + (index + 1) + " is not supported.");
+      if (!block || (!FEATURE_TYPES.has(block.type) && !CONTROL_TYPES.has(block.type) && !MODIFY_TYPES.has(block.type))) throw new Error("Block " + (index + 1) + " is not supported.");
       if (block.type === "repeat-end") throw new Error("Block " + (index + 1) + ": REPEAT END has no matching REPEAT block.");
       if (block.type === "setvar") {
         const name = String(block.name ?? "").trim();
@@ -79,18 +103,94 @@ export function compileCodeblocks(blocks) {
       const common = { id: "codeblock-" + (features.length + 1), name: block.label || block.type };
       if (block.type === "base" || block.type === "boss" || block.type === "pocket") {
         const profile = block.profile === "circle" ? "circle" : "rectangle";
-        features.push({ ...common, type: block.type === "base" ? "extrude" : block.type === "boss" ? "boss" : "cut",
+        const feature = { ...common, type: block.type === "base" ? "extrude" : block.type === "boss" ? "boss" : "cut",
           profile, height: n("height", 10), x: n("x", 0), y: n("y", 0), z: n("z", 0),
-          ...(profile === "circle" ? { diameter: n("diameter", 20) } : { width: n("width", 40), depth: n("depth", 30) }) });
-      } else {
+          rotationX: 0, rotationY: 0, rotationZ: 0, scaleX: 1, scaleY: 1, scaleZ: 1,
+          ...(profile === "circle" ? { diameter: n("diameter", 20) } : { width: n("width", 40), depth: n("depth", 30) }) };
+        features.push(feature); lastCreated = features.length - 1; selected = [];
+        updateReporters(feature, variables);
+      } else if (block.type === "fillet" || block.type === "chamfer") {
         features.push({ ...common, type: block.type, radius: n("radius", 1) });
+      } else if (block.type === "select-all") {
+        selected = features.map((f, j) => j).filter(j => features[j].type !== "fillet" && features[j].type !== "chamfer");
+      } else if (block.type === "copy") {
+        if (lastCreated < 0) throw new Error("Block " + (index + 1) + ": add a shape before copying it.");
+        const original = features[lastCreated];
+        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), name: (original.name || "Shape") + " Copy", type: "boss",
+          x: original.x + n("offsetX", 10), y: original.y + n("offsetY", 0), z: original.z + n("offsetZ", 0) };
+        features.push(duplicate); lastCreated = features.length - 1; selected = [];
+        updateReporters(duplicate, variables);
+      } else if (block.type === "move" || block.type === "move-to") {
+        const ids = targets();
+        if (!ids.length) throw new Error("Block " + (index + 1) + ": add a shape before modifying it.");
+        ids.forEach(j => {
+          const f = features[j];
+          for (const axis of AXES) f[axis] = block.type === "move-to" ? n(axis, f[axis] || 0) : (f[axis] || 0) + n(axis, 0);
+          updateReporters(f, variables);
+        });
+      } else if (block.type === "rotate") {
+        const ids = targets();
+        if (!ids.length) throw new Error("Block " + (index + 1) + ": add a shape before rotating it.");
+        const axis = String(block.axis || "z").toLowerCase();
+        if (!AXES.includes(axis)) throw new Error("Block " + (index + 1) + ": rotation axis must be X, Y or Z.");
+        ids.forEach(j => { const key = "rotation" + axis.toUpperCase(); features[j][key] = (features[j][key] || 0) + n("angle", 90); });
+      } else if (block.type === "scale" || block.type === "scale-xyz") {
+        const ids = targets();
+        if (!ids.length) throw new Error("Block " + (index + 1) + ": add a shape before scaling it.");
+        ids.forEach(j => {
+          const f = features[j], factors = block.type === "scale" ? [n("factor", 1), n("factor", 1), n("factor", 1)] : [n("x", 1), n("y", 1), n("z", 1)];
+          if (factors.some(v => v <= 0)) throw new Error("Block " + (index + 1) + ": scale factors must be greater than zero.");
+          f.scaleX = (f.scaleX || 1) * factors[0]; f.scaleY = (f.scaleY || 1) * factors[1]; f.scaleZ = (f.scaleZ || 1) * factors[2];
+          if (f.profile === "circle") f.diameter *= (factors[0] + factors[1]) / 2;
+          else { f.width *= factors[0]; f.depth *= factors[1]; }
+          f.height *= factors[2]; updateReporters(f, variables);
+        });
+      } else if (block.type === "set-size") {
+        const ids = targets();
+        if (!ids.length) throw new Error("Block " + (index + 1) + ": add a shape before setting its size.");
+        ids.forEach(j => {
+          const f = features[j];
+          if (f.profile === "circle") f.diameter = n("diameter", f.diameter);
+          else { f.width = n("width", f.width); f.depth = n("depth", f.depth); }
+          f.height = n("height", f.height); updateReporters(f, variables);
+        });
+      } else if (block.type === "set-color") {
+        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
+        ids.forEach(j => { features[j].color = String(block.color || "#35e0c1"); });
+      } else if (block.type === "set-color-rgb") {
+        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
+        const rgb = ["r","g","b"].map(k => Math.max(0, Math.min(255, n(k, 100))) / 255);
+        const hex = "#" + rgb.map(v => Math.round(v * 255).toString(16).padStart(2,"0")).join("");
+        ids.forEach(j => { features[j].color = hex; });
+      } else if (block.type === "set-color-hsb") {
+        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
+        const h = ((n("h", 180) % 360) + 360) % 360, s = Math.max(0,Math.min(100,n("s",100)))/100, v = Math.max(0,Math.min(100,n("b",100)))/100;
+        const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c, parts=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+        const hex="#"+parts.map(q=>Math.round((q+m)*255).toString(16).padStart(2,"0")).join("");
+        ids.forEach(j => { features[j].color = hex; });
+      } else if (block.type === "create-group") {
+        if (!features.length) throw new Error("Add shapes before creating a group.");
+        groupCount++;
+        features.forEach(f => { f.group = groupCount; });
+        selected = features.map((f,j)=>j).filter(j=>features[j].type!=="fillet"&&features[j].type!=="chamfer");
+        lastCreated = selected[selected.length - 1] ?? lastCreated;
+      } else if (block.type === "position-reporter" || block.type === "size-reporter") {
+        const f = features[lastCreated];
+        if (!f) throw new Error("Add a shape before using a reporter block.");
+        updateReporters(f, variables);
+        const axis = String(block.axis || "x").toLowerCase();
+        const edge = String(block.edge || "min").toLowerCase();
+        const key = block.type === "size-reporter" ? "size_" + axis : "position_" + axis + (edge === "max" ? "_max" : "_min");
+        variables[key] = variables[key];
       }
       if (features.length > MAX_FEATURES) throw new Error("Program creates too many generated features (limit " + MAX_FEATURES + ").");
     }
   }
   execute(0, blocks.length);
-  validateFeatureHistory(features);
-  return features;
+  const result = features;
+  result.reporters = Object.fromEntries(Object.entries(variables).filter(([k]) => k.startsWith("position_") || k.startsWith("size_")));
+  validateFeatureHistory(result);
+  return result;
 }
 
 export function inspectCodeblockStructure(blocks) {
