@@ -48,6 +48,6 @@ test("an open palm enters workspace orbit mode", () => {
   assert.equal(classifyTwoHandMode([hand(0.2, "open-palm")]), "workspace-orbit");
 });
 
-test("two pinches take priority over the orbit gesture", () => {
-  assert.equal(classifyTwoHandMode([hand(0.2, "open-palm"), hand(0.8, "pinch")]), "object-grab");
+test("the cursor hand controls orbit when the second hand is not pinched", () => {
+  assert.equal(classifyTwoHandMode([hand(0.2, "open-palm"), hand(0.8, "pinch")]), "workspace-orbit");
 });
