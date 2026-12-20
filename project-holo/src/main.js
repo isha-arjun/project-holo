@@ -403,12 +403,12 @@ syncScene();
   "scale-xyz":{title:"SCALE XYZ",fields:[["x","X factor","text","1.5"],["y","Y factor","text","1"],["z","Z factor","text","1"]]},
   "set-size":{title:"SET OBJECT SIZE",fields:[["width","Width · mm","text","40"],["depth","Depth · mm","text","30"],["diameter","Diameter · mm","text","20"],["height","Height · mm","text","10"]]},
   copy:{title:"COPY OBJECT",fields:[["offsetX","Offset X · mm","text","10"],["offsetY","Offset Y · mm","text","0"],["offsetZ","Offset Z · mm","text","0"]]},
-  "set-color":{title:"SET COLOR",fields:[["color","Hex color","text","#35e0c1"]]},
+  "set-color":{title:"SET COLOR",fields:[["color","Color","color","#35e0c1"]]},
   "set-color-rgb":{title:"SET COLOR RGB",fields:[["r","Red · 0–255","text","53"],["g","Green · 0–255","text","224"],["b","Blue · 0–255","text","193"]]},
   "set-color-hsb":{title:"SET COLOR HSB",fields:[["h","Hue · 0–360","text","180"],["s","Saturation · 0–100","text","70"],["b","Brightness · 0–100","text","90"]]},
   "create-group":{title:"CREATE GROUP",fields:[]},
-  "position-reporter":{title:"POSITION REPORTER",fields:[["axis","Axis","select",["x","y","z"]],["edge","Edge","select",["min","max"]]]},
-  "size-reporter":{title:"SIZE REPORTER",fields:[["axis","Axis","select",["x","y","z"]]]},
+  "position-reporter":{title:"POSITION REPORTER",fields:[["name","Save as variable","text","left"],["axis","Axis","select",["x","y","z"]],["edge","Edge","select",["min","max"]]]},
+  "size-reporter":{title:"SIZE REPORTER",fields:[["name","Save as variable","text","partWidth"],["axis","Axis","select",["x","y","z"]]]},
   "repeat-start":{title:"REPEAT N TIMES",fields:[["count","Iterations","text","4"],["indexVar","Index variable","text","i"]]},
   "repeat-end":{title:"END REPEAT",fields:[]},
   setvar:{title:"SET VARIABLE",fields:[["name","Variable name","text","radius"],["value","Numeric value","text","2"]]}
@@ -515,7 +515,7 @@ syncScene();
    spec.fields.forEach(([key,label,type,initial])=>{
     const wrap=document.createElement("label");wrap.textContent=label;let input;
     if(type==="select"){input=document.createElement("select");initial.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v.toUpperCase();input.append(o);});}
-    else{input=document.createElement("input");input.type="text";input.spellcheck=false;input.placeholder=key==="value"?"number or $i":"number or $variable";}
+    else{input=document.createElement("input");input.type=type==="color"?"color":"text";input.spellcheck=false;input.placeholder=key==="value"?"number or $i":"number or $variable";}
     input.value=b[key]??(type==="select"?initial[0]:initial);input.setAttribute("aria-label",label);
     input.addEventListener("input",()=>{b[key]=type==="select"?input.value:input.value.trim();persist();updatePreview();});
     wrap.append(input);card.append(wrap);
