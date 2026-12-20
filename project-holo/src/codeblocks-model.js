@@ -68,8 +68,8 @@ function setDimension(feature, axis, value) {
 }
 export function compileCodeblocks(blocks) {
   if (!Array.isArray(blocks) || !blocks.length) throw new Error("Add at least one block to your program.");
-  const features = [], variables = Object.create(null);
-  let selected = [], lastCreated = -1, groupCount = 0;
+  const features = [], variables = Object.create(null), scene = createCADScene();
+  let selected = [], selectedObjectIds = [], activeObjectId = null, lastCreated = -1, groupCount = 0, objectCount = 0;
   const targets = () => selected.length ? selected : lastCreated >= 0 ? [lastCreated] : [];
   function execute(start, end, depth = 0) {
     if (depth > 4) throw new Error("Loops can only be nested four levels deep.");
@@ -136,7 +136,7 @@ export function compileCodeblocks(blocks) {
         const object=scene.objects.find(item=>item.id===query||item.name===query);
         if(!object)throw new Error("Block "+(index+1)+": object not found: "+query);
         activeObjectId=object.id;selectedObjectIds=[object.id];
-        selected=features.map((feature,j)=>feature.objectId===object.id?j:-1).filter(j=>j>=0);
+        selected=features.map((feature,j)=>feature.objectId===object.id?j:-1).filter(j=>j>=0);lastCreated=selected.at(-1)??lastCreated;
       } else if (block.type === "group" || block.type === "create-group") {
         groupCount++;
         groupSceneObjects(scene,selectedObjectIds,"group-"+groupCount);
@@ -226,9 +226,15 @@ export function compileCodeblocks(blocks) {
     }
   }
   execute(0, blocks.length);
+  scene.objects.forEach(object=>{
+    object.features=features.filter(feature=>feature.objectId===object.id).map(feature=>({...feature}));
+    const base=object.features.find(feature=>feature.type==="extrude")||object.features[0];
+    if(base){object.position={x:base.x||0,y:base.y||0,z:base.z||0};object.rotation={x:base.rotationX||0,y:base.rotationY||0,z:base.rotationZ||0};object.scale={x:base.scaleX||1,y:base.scaleY||1,z:base.scaleZ||1};object.color=base.color||object.color;}
+  });
   const result = features;
   result.reporters = Object.fromEntries(Object.entries(variables).filter(([k]) => k.startsWith("position_") || k.startsWith("size_")));
   validateFeatureHistory(result);
+  result.scene = scene;
   return result;
 }
 
