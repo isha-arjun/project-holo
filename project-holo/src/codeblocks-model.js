@@ -122,7 +122,7 @@ export function compileCodeblocks(blocks) {
           const owner=scene.objects.find(object=>object.id===activeObjectId);
           owner.features.push({...feature});
         }
-        features.push(feature); lastCreated=features.length-1;selected=[lastCreated];
+        features.push(feature); lastCreated=features.length-1;selected=features.map((item,j)=>item.objectId===activeObjectId?j:-1).filter(j=>j>=0);
         updateReporters(feature,variables);
       } else if (block.type === "fillet" || block.type === "chamfer") {
         if (!activeObjectId) throw new Error("Block " + (index + 1) + ": create or select an object before finishing it.");
@@ -158,13 +158,21 @@ export function compileCodeblocks(blocks) {
         if (lastCreated < 0) throw new Error("Block " + (index + 1) + ": add a shape before copying it.");
         const original = features[lastCreated], source=scene.objects.find(object=>object.id===original.objectId);
         if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
-        const objectId="object-"+(++objectCount);
-        const duplicate = { ...original, id: "codeblock-" + (features.length + 1), objectId, name: (original.name || "Shape") + " Copy", type: "extrude",
-          x: original.x + n("offsetX", 10), y: original.y + n("offsetY", 0), z: original.z + n("offsetZ", 0) };
-        addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:null,features:[{...duplicate,type:"extrude"}],
-          position:{x:duplicate.x,y:duplicate.y,z:duplicate.z}});
-        features.push(duplicate); lastCreated = features.length - 1; selected = [lastCreated];selectedObjectIds=[objectId];activeObjectId=objectId;
-        updateReporters(duplicate, variables);
+        const objectId="object-"+(++objectCount),dx=n("offsetX",10),dy=n("offsetY",0),dz=n("offsetZ",0);
+        const sourceFeatures=features.filter(feature=>feature.objectId===source.id);
+        const duplicates=sourceFeatures.map(feature=>{
+          const clone={...feature,id:"codeblock-"+(features.length+1),objectId,name:(feature.name||source.name)+" Copy"};
+          if(Number.isFinite(feature.x))clone.x=feature.x+dx;
+          if(Number.isFinite(feature.y))clone.y=feature.y+dy;
+          if(Number.isFinite(feature.z))clone.z=feature.z+dz;
+          return clone;
+        });
+        const base=duplicates.find(feature=>feature.type==="extrude")||duplicates[0];
+        addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:null,features:duplicates,
+          position:{x:base.x||0,y:base.y||0,z:base.z||0}});
+        const firstIndex=features.length;features.push(...duplicates);lastCreated=features.length-1;
+        selected=duplicates.map((feature,j)=>firstIndex+j);selectedObjectIds=[objectId];activeObjectId=objectId;
+        updateReporters(base,variables);
       } else if (block.type === "move" || block.type === "move-to") {
         const ids = targets();
         if (!ids.length) throw new Error("Block " + (index + 1) + ": add a shape before modifying it.");
