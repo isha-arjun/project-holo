@@ -23,11 +23,23 @@ export function classifyHandGesture(landmarks, previousGesture = "open") {
   const pinchRatio = pinchDistance / handScale;
   // Separate engage/release thresholds add hysteresis and prevent jitter.
   const threshold = previousGesture === "pinch" ? 0.42 : 0.30;
+  if (pinchRatio < threshold) {
+    return { gesture: "pinch", pinchDistance, pinchRatio, handScale };
+  }
+
+  // A palm is open when at least three fingertips extend clearly beyond
+  // their PIP joints relative to the wrist, independent of image scale.
+  const fingerPairs = [[6, 8], [10, 12], [14, 16], [18, 20]];
+  const extendedFingers = fingerPairs.filter(([pip, tip]) =>
+    validPoint(landmarks[pip]) && validPoint(landmarks[tip]) &&
+    distance2D(wrist, landmarks[tip]) > distance2D(wrist, landmarks[pip]) * 1.12
+  ).length;
   return {
-    gesture: pinchRatio < threshold ? "pinch" : "open",
+    gesture: extendedFingers >= 3 ? "open-palm" : "open",
     pinchDistance,
     pinchRatio,
-    handScale
+    handScale,
+    extendedFingers
   };
 }
 
