@@ -195,24 +195,32 @@ export function compileCodeblocks(blocks) {
         activeObjectId=scene.objects.at(-1)?.id??null;
         lastCreated=features.length-1;
       } else if (block.type === "copy") {
-        if (lastCreated < 0) throw new Error("Block " + (index + 1) + ": add a shape before copying it.");
-        const original = features[lastCreated], source=scene.objects.find(object=>object.id===original.objectId);
-        if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
-        const objectId="object-"+(++objectCount),dx=n("offsetX",10),dy=n("offsetY",0),dz=n("offsetZ",0);
-        const sourceFeatures=features.filter(feature=>feature.objectId===source.id);
-        const duplicates=sourceFeatures.map((feature,copyIndex)=>{
-          const clone={...feature,id:"codeblock-"+(features.length+copyIndex+1),objectId,name:(feature.name||source.name)+" Copy"};
-          if(Number.isFinite(feature.x))clone.x=feature.x+dx;
-          if(Number.isFinite(feature.y))clone.y=feature.y+dy;
-          if(Number.isFinite(feature.z))clone.z=feature.z+dz;
-          return clone;
+        const sourceIds=selectedObjectIds.length?[...selectedObjectIds]:activeObjectId?[activeObjectId]:[];
+        if(!sourceIds.length)throw new Error("Block "+(index+1)+": add or select an object before copying it.");
+        const dx=n("offsetX",10),dy=n("offsetY",0),dz=n("offsetZ",0);
+        const copyGroupId=sourceIds.length>1?"group-"+(++groupCount):null,createdIds=[];
+        let copiedBase=null;
+        sourceIds.forEach(sourceId=>{
+          const source=scene.objects.find(object=>object.id===sourceId);
+          if(!source)throw new Error("Block "+(index+1)+": selected object no longer exists.");
+          const objectId="object-"+(++objectCount);
+          const sourceFeatures=features.filter(feature=>feature.objectId===source.id);
+          const duplicates=sourceFeatures.map(feature=>{
+            const clone={...feature,id:"codeblock-"+(features.length+1),objectId,name:(feature.name||source.name)+" Copy"};
+            clone.x=Number(feature.x||0)+dx;clone.y=Number(feature.y||0)+dy;clone.z=Number(feature.z||0)+dz;
+            return clone;
+          });
+          const base=duplicates.find(feature=>feature.type==="extrude")||duplicates[0];
+          if(!base)throw new Error("Block "+(index+1)+": selected object has no geometry to copy.");
+          addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:copyGroupId,features:duplicates,
+            position:{x:base.x||0,y:base.y||0,z:base.z||0}});
+          const firstIndex=features.length;features.push(...duplicates);
+          selected.push(...duplicates.map((feature,j)=>firstIndex+j));
+          createdIds.push(objectId);copiedBase=base;lastCreated=features.length-1;
         });
-        const base=duplicates.find(feature=>feature.type==="extrude")||duplicates[0];
-        addSceneObject(scene,{...source,id:objectId,name:source.name+" Copy",groupId:null,features:duplicates,
-          position:{x:base.x||0,y:base.y||0,z:base.z||0}});
-        const firstIndex=features.length;features.push(...duplicates);lastCreated=features.length-1;
-        selected=duplicates.map((feature,j)=>firstIndex+j);selectedObjectIds=[objectId];activeObjectId=objectId;
-        updateReporters(base,variables);
+        selectedObjectIds=createdIds;activeObjectId=createdIds.at(-1);
+        selectSceneObjects(scene,createdIds);
+        if(copiedBase)updateReporters(copiedBase,variables);
       } else if (block.type === "move" || block.type === "move-to") {
         const objectIds=selectedObjectIds.length?selectedObjectIds:activeObjectId?[activeObjectId]:[];
         if(!objectIds.length)throw new Error("Block "+(index+1)+": add or select an object before moving it.");
@@ -246,20 +254,26 @@ export function compileCodeblocks(blocks) {
           const target=base.profile==="circle"?[n("diameter",base.diameter),n("diameter",base.diameter),n("height",base.height)]:[n("width",base.width),n("depth",base.depth),n("height",base.height)];
           applyObjectScale(features,objectId,target.map((value,i)=>value/current[i]),variables);
         });
-      } else if (block.type === "set-color") {
-        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
-        ids.forEach(j => { features[j].color = String(block.color || "#35e0c1"); });
-      } else if (block.type === "set-color-rgb") {
-        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
-        const rgb = ["r","g","b"].map(k => Math.max(0, Math.min(255, n(k, 100))) / 255);
-        const hex = "#" + rgb.map(v => Math.round(v * 255).toString(16).padStart(2,"0")).join("");
-        ids.forEach(j => { features[j].color = hex; });
-      } else if (block.type === "set-color-hsb") {
-        const ids = targets(); if (!ids.length) throw new Error("Add a shape before setting its color.");
-        const h = ((n("h", 180) % 360) + 360) % 360, s = Math.max(0,Math.min(100,n("s",100)))/100, v = Math.max(0,Math.min(100,n("b",100)))/100;
-        const c=v*s, x=c*(1-Math.abs((h/60)%2-1)), m=v-c, parts=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
-        const hex="#"+parts.map(q=>Math.round((q+m)*255).toString(16).padStart(2,"0")).join("");
-        ids.forEach(j => { features[j].color = hex; });
+      } else if (block.type === "set-color" || block.type === "set-color-rgb" || block.type === "set-color-hsb") {
+        const objectIds=selectedObjectIds.length?selectedObjectIds:activeObjectId?[activeObjectId]:[];
+        if(!objectIds.length)throw new Error("Add or select a shape before setting its color.");
+        let hex;
+        if(block.type==="set-color"){
+          hex=String(block.color||"#35e0c1").trim();
+          if(!/^#[0-9a-fA-F]{6}$/.test(hex))throw new Error("Color must be a six-digit hex value such as #35e0c1.");
+        }else if(block.type==="set-color-rgb"){
+          const rgb=["r","g","b"].map(key=>Math.round(Math.max(0,Math.min(255,n(key,100)))));
+          hex="#"+rgb.map(value=>value.toString(16).padStart(2,"0")).join("");
+        }else{
+          const h=((n("h",180)%360)+360)%360,s=Math.max(0,Math.min(100,n("s",100)))/100,v=Math.max(0,Math.min(100,n("b",100)))/100;
+          const c=v*s,x=c*(1-Math.abs((h/60)%2-1)),m=v-c,parts=h<60?[c,x,0]:h<120?[x,c,0]:h<180?[0,c,x]:h<240?[0,x,c]:h<300?[x,0,c]:[c,0,x];
+          hex="#"+parts.map(value=>Math.round((value+m)*255).toString(16).padStart(2,"0")).join("");
+        }
+        objectIds.forEach(objectId=>{
+          const object=scene.objects.find(item=>item.id===objectId);
+          if(object)object.color=hex;
+          objectFeatureIndexes(features,objectId).forEach(j=>{features[j].color=hex;});
+        });
       } else if (block.type === "position-reporter" || block.type === "size-reporter") {
         const objectId=selectedObjectIds.at(-1)||activeObjectId;
         const f=objectId?objectBaseFeature(features,objectId):features[lastCreated];
