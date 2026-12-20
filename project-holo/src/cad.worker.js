@@ -8,13 +8,15 @@ function initKernel(){
   if(!kernelReady)kernelReady=opencascade({locateFile:()=>opencascadeWasm}).then(OC=>{setOC(OC);return true;});
   return kernelReady;
 }
-function profileSolid(f){
-  const sketch=f.profile==="circle"?drawCircle(f.diameter/2).sketchOnPlane("XY"):drawRectangle(f.width,f.depth).sketchOnPlane("XY");
-  let shape=sketch.extrude(f.height);
+function applyPlacement(shape,f){
   if(f.rotationX)shape=shape.rotate(f.rotationX,[0,0,0],[1,0,0]);
   if(f.rotationY)shape=shape.rotate(f.rotationY,[0,0,0],[0,1,0]);
   if(f.rotationZ)shape=shape.rotate(f.rotationZ,[0,0,0],[0,0,1]);
   return shape.translate([f.x||0,f.y||0,f.z||0]);
+}
+function profileSolid(f){
+  const sketch=f.profile==="circle"?drawCircle(f.diameter/2).sketchOnPlane("XY"):drawRectangle(f.width,f.depth).sketchOnPlane("XY");
+  return applyPlacement(sketch.extrude(f.height),f);
 }
 async function buildShape(features){
   await initKernel();validateFeatureHistory(features);let shape=null;
@@ -22,8 +24,8 @@ async function buildShape(features){
     if(f.type==="extrude")shape=profileSolid(f);
     else if(f.type==="boss")shape=shape.fuse(profileSolid(f));
     else if(f.type==="cut"){
-      const tool=f.profile==="circle"?makeCylinder(f.diameter/2,f.height,[f.x||0,f.y||0,f.z||0],[0,0,1]):drawRectangle(f.width,f.depth).sketchOnPlane("XY").extrude(f.height).translate([f.x||0,f.y||0,f.z||0]);
-      shape=shape.cut(tool);
+      const tool=f.profile==="circle"?makeCylinder(f.diameter/2,f.height):drawRectangle(f.width,f.depth).sketchOnPlane("XY").extrude(f.height);
+      shape=shape.cut(applyPlacement(tool,f));
     }else if(f.type==="fillet")shape=shape.fillet(f.radius);
     else if(f.type==="chamfer")shape=shape.chamfer(f.radius);
   }
