@@ -189,3 +189,55 @@ handToggle.addEventListener("click",toggleHand);
 window.addEventListener("beforeunload",()=>{if(cameraStream)cameraStream.getTracks().forEach(t=>t.stop());cad[Symbol.for("Comlink.releaseProxy")]?.();});
 try{const saved=localStorage.getItem("project-holo-scene");if(saved){deserializeScene(saved).forEach(o=>{objects.push(o);makeMesh(o);});syncScene();}}catch{toast("Saved scene could not be loaded");}
 syncScene();
+
+
+/* HOLO CODEBLOCKS STUDIO — visual program editor */
+(()=>{
+ const style=document.createElement("style");
+ style.textContent=`
+ #codeblocksModal{position:fixed;inset:58px 0 27px;z-index:20;background:#030a12f2;backdrop-filter:blur(18px);display:none;grid-template-rows:58px 1fr}
+ #codeblocksModal.open{display:grid}
+ .cb-head{display:flex;align-items:center;justify-content:space-between;padding:10px 20px;border-bottom:1px solid #3bdcf055}
+ .cb-head strong{letter-spacing:.2em;color:#8df7ff}.cb-layout{display:grid;grid-template-columns:210px minmax(280px,1fr) 230px;min-height:0}
+ .cb-pane{padding:16px;overflow:auto;border-right:1px solid #3bdcf033;background:#061522aa}
+ .cb-pane:last-child{border-right:0;border-left:1px solid #3bdcf033}
+ .cb-block{display:block;width:100%;text-align:left;margin:7px 0;padding:12px;border-radius:8px;color:#e5fbff;background:linear-gradient(110deg,#123c53,#0a2538);border:1px solid #4bdff077;box-shadow:0 5px 18px #0004}
+ .cb-block small{display:block;color:#8dbacb;margin-top:4px;font-size:9px}
+ .cb-stack{padding:20px;overflow:auto;background:radial-gradient(ellipse at 50% 20%,#0d2a3b,#06101b 75%)}
+ .cb-card{position:relative;max-width:620px;margin:10px auto;padding:13px 15px 15px;border:1px solid #4adff088;border-radius:8px;background:linear-gradient(110deg,#10384b,#0a2031);box-shadow:0 8px 25px #0005}
+ .cb-card:before{content:"";position:absolute;left:25px;top:-11px;width:18px;height:11px;border:1px solid #4adff088;border-bottom:0;border-radius:5px 5px 0 0}
+ .cb-card header{display:flex;justify-content:space-between;align-items:center;color:#83f4ff;font-size:10px;letter-spacing:.12em;margin-bottom:10px}
+ .cb-card label{display:inline-grid;gap:4px;color:#8bb7c8;font-size:9px;margin:4px 7px 0 0}
+ .cb-card input,.cb-card select{width:78px;padding:7px;background:#06131f;border:1px solid #28566b;border-radius:4px;color:#e9fbff}
+ .cb-card button{padding:4px 7px;font-size:10px}.cb-run{background:linear-gradient(100deg,#14745f,#10516a);color:#dffff7;border-color:#70ffe0}
+ .cb-muted{color:#86adbd;font-size:10px;line-height:1.6}.cb-actions{display:flex;gap:7px;flex-wrap:wrap;margin-top:14px}
+ @media(max-width:760px){#codeblocksModal{inset:54px 0 28px}.cb-layout{grid-template-columns:145px 1fr}.cb-pane:last-child{display:none}.cb-pane{padding:9px}.cb-stack{padding:8px}.cb-card input{width:62px}}
+ `;
+ document.head.append(style);
+ const modal=document.createElement("section");modal.id="codeblocksModal";modal.setAttribute("aria-label","Codeblocks visual CAD editor");
+ modal.innerHTML=`<div class="cb-head"><strong>HOLO / CODEBLOCKS STUDIO</strong><div class="cb-actions"><button id="cbRun" class="cb-run">▶ RUN PROGRAM</button><button id="cbClose">CLOSE ✕</button></div></div>
+ <div class="cb-layout"><aside class="cb-pane"><h3 class="section-title">BLOCK PALETTE</h3>
+ <button class="cb-block" data-block="base">▰ BASE SOLID<small>Start a new parametric part</small></button>
+ <button class="cb-block" data-block="boss">＋ ADDITIVE BOSS<small>Add material to the solid</small></button>
+ <button class="cb-block" data-block="pocket">⊖ POCKET / CUT<small>Remove material</small></button>
+ <button class="cb-block" data-block="fillet">◜ FILLET<small>Round solid edges</small></button>
+ <button class="cb-block" data-block="chamfer">◇ CHAMFER<small>Bevel solid edges</small></button>
+ <p class="cb-muted">Add blocks, arrange them in sequence, edit dimensions, then run. The output uses the same OpenCascade CAD kernel as the main workspace.</p></aside>
+ <div class="cb-stack" id="cbStack"><div class="cb-muted" id="cbEmpty">Your program is empty. Add a BASE SOLID block to begin.</div></div>
+ <aside class="cb-pane"><h3 class="section-title">PROGRAM OUTPUT</h3><p class="cb-muted">Programs compile into the editable parametric feature history. Your existing scene and quick primitives remain separate and untouched.</p><div id="cbStatus" class="cb-muted" role="status" aria-live="polite">READY · WAITING FOR BLOCKS</div><div class="cb-actions"><button id="cbClear">CLEAR PROGRAM</button><button id="cbExample">LOAD EXAMPLE</button></div></aside></div>`;
+ document.body.append(modal);
+ const blocks=[];let serial=0;
+ const specs={base:{title:"BASE SOLID",fields:[["profile","Profile","select",["rectangle","circle"]],["width","Width · mm","number",40],["depth","Depth · mm","number",30],["diameter","Diameter · mm","number",20],["height","Height · mm","number",10],["x","X · mm","number",0],["y","Y · mm","number",0],["z","Z · mm","number",0]]},boss:{title:"ADDITIVE BOSS",fields:[["profile","Profile","select",["rectangle","circle"]],["width","Width · mm","number",20],["depth","Depth · mm","number",20],["diameter","Diameter · mm","number",12],["height","Height · mm","number",8],["x","X · mm","number",0],["y","Y · mm","number",0],["z","Z · mm","number",10]]},pocket:{title:"POCKET / CUT",fields:[["profile","Profile","select",["circle","rectangle"]],["width","Width · mm","number",10],["depth","Depth · mm","number",10],["diameter","Diameter · mm","number",8],["height","Height · mm","number",14],["x","X · mm","number",0],["y","Y · mm","number",0],["z","Z · mm","number",-1]]},fillet:{title:"EDGE FILLET",fields:[["radius","Radius · mm","number",1]]},chamfer:{title:"EDGE CHAMFER",fields:[["radius","Distance · mm","number",1]]}};
+ const stack=modal.querySelector("#cbStack"),status=modal.querySelector("#cbStatus");
+ function render(){stack.innerHTML="";if(!blocks.length){stack.innerHTML='<div class="cb-muted">Your program is empty. Add a BASE SOLID block to begin.</div>';return;}
+ blocks.forEach((b,i)=>{const spec=specs[b.type],card=document.createElement("article");card.className="cb-card";const header=document.createElement("header"),title=document.createElement("span"),remove=document.createElement("button");title.textContent=String(i+1).padStart(2,"0")+" / "+spec.title;remove.textContent="REMOVE";remove.addEventListener("click",()=>{blocks.splice(i,1);render();});header.append(title,remove);card.append(header);
+ spec.fields.forEach(([key,label,type,initial])=>{const wrap=document.createElement("label");wrap.textContent=label;let input;if(type==="select"){input=document.createElement("select");initial.forEach(v=>{const o=document.createElement("option");o.value=v;o.textContent=v.toUpperCase();input.append(o);});}else{input=document.createElement("input");input.type="number";input.step="any";input.value=b[key]??initial;}input.value=b[key]??(type==="select"?initial[0]:initial);input.addEventListener("change",()=>{b[key]=type==="select"?input.value:Number(input.value);});wrap.append(input);card.append(wrap);});stack.append(card);});
+ }
+ modal.querySelectorAll("[data-block]").forEach(btn=>btn.addEventListener("click",()=>{const type=btn.dataset.block;if(type!=="base"&&!blocks.length){status.textContent="Add BASE SOLID first.";return;}const spec=specs[type],b={id:++serial,type};spec.fields.forEach(([key,,kind,initial])=>b[key]=kind==="select"?initial[0]:initial);blocks.push(b);render();status.textContent=spec.title+" ADDED";}));
+ document.querySelector("#cbRun").addEventListener("click",async()=>{try{const compiled=compileCodeblocks(blocks);cadFeatures.splice(0,cadFeatures.length,...compiled);renderHistory();await rebuildCAD();status.textContent="PROGRAM EXECUTED · "+compiled.length+" CAD FEATURES";modal.classList.remove("open");toast("CODEBLOCKS GENERATED CAD SOLID");}catch(e){status.textContent="PROGRAM ERROR · "+e.message;}});
+ modal.querySelector("#cbClose").addEventListener("click",()=>modal.classList.remove("open"));
+ modal.querySelector("#cbClear").addEventListener("click",()=>{blocks.splice(0);render();status.textContent="PROGRAM CLEARED";});
+ modal.querySelector("#cbExample").addEventListener("click",()=>{blocks.splice(0,blocks.length,{id:++serial,type:"base",profile:"rectangle",width:60,depth:40,height:10,x:0,y:0,z:0},{id:++serial,type:"pocket",profile:"circle",diameter:12,height:14,x:0,y:0,z:-1},{id:++serial,type:"fillet",radius:1});render();status.textContent="EXAMPLE PROGRAM LOADED";});
+ const open=document.createElement("button");open.id="codeblocksBtn";open.textContent="CODEBLOCKS";document.querySelector(".top-actions").prepend(open);open.addEventListener("click",()=>modal.classList.add("open"));
+ render();
+})();
