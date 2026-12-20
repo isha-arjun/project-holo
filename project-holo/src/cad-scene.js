@@ -130,5 +130,5 @@ export function deserializeCADScene(source) {
   let parsed;
   try { parsed=JSON.parse(source); } catch { throw new Error("CAD scene is not valid JSON."); }
   validateCADScene(parsed);
-  return createCADScene(parsed.objects).selection=parsed.selection, parsed;
+  const scene=createCADScene(parsed.objects);\n  scene.selection=[...parsed.selection];\n  return scene;
 }
