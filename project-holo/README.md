@@ -1,57 +1,60 @@
-# PROJECT HOLO — Spatial Engineering Workbench
+# PROJECT HOLO — Spatial CAD Studio
 
-A browser-based, Tony Stark-inspired 3D engineering sandbox built with Three.js. Version 0.3 focuses on clear geometry, practical CAD-style manipulation, local hand tracking, and mesh exchange with desktop CAD tools.
+PROJECT HOLO is a browser-based, cinematic CAD workbench. It combines a holographic Three.js viewport with a real OpenCascade B-rep geometry kernel through Replicad. AI is intentionally not part of this build; the priority is to make the modelling workflow useful before adding an AI layer.
 
-## Run
+## What works in this build
 
-Open `index.html` in a modern browser with an internet connection. Three.js and MediaPipe Tasks Vision are loaded from public CDNs. For local module support, serve this folder over HTTP:
+- Parametric 2D sketch profiles (rectangle and circle) on the XY plane
+- Dimensioned base extrusions, additive extrusions (bosses), and subtractive pocket cuts
+- Solid edge fillets and chamfers using the CAD kernel
+- Feature-history list and one-step undo
+- STEP B-rep export for continued editing in compatible CAD software such as FreeCAD or Onshape
+- STL mesh export for mesh-oriented workflows
+- OpenCascade geometry computation in a dedicated Web Worker so the viewport remains responsive
+- Three.js spatial viewport with orbit, zoom, selection, PBR materials, illuminated edges, grid and transform controls
+- Optional MediaPipe hand tracking for experimental grab-and-move interaction
+- Local browser persistence for CAD feature history and scene objects
+
+## Run locally
+
+Requires Node.js 20.19+ (or a current supported LTS release) and an internet connection for package installation and the optional MediaPipe runtime.
 
 ```bash
-python3 -m http.server 8000
+npm install
+npm run dev
 ```
 
-Then open `http://localhost:8000`.
+For a production build:
 
-## Workbench features
+```bash
+npm run build
+npm run preview
+```
 
-- High-contrast 3D viewport with PBR materials, illuminated solid edges, grid and axes
-- Primitive fabrication: cube, sphere, cylinder, cone and torus
-- Holographic reactor assembly starter scene
-- Scene hierarchy, object selection, editable names and material colours
-- CAD-style translate, rotate and scale gizmos
-- Numeric position, rotation and scale fields
-- Approximate primitive bounding dimensions in scene units
-- Fit-to-scene camera control
-- Save to browser local storage and JSON scene import/export
-- Binary STL export for the selected solid or complete assembly; STL meshes can be opened in tools such as FreeCAD and imported into Onshape
-- Optional webcam hand tracking: pinch to grab/reposition solids, with a visible holographic pointer
+## CAD workflow
 
-## Hand tracking
+1. Choose a rectangle or circle sketch profile.
+2. Set dimensions in millimetres and create the base extrusion.
+3. Add a boss to fuse another extrusion into the solid, or create a pocket to subtract a tool.
+4. Apply an edge fillet or chamfer.
+5. Export STEP to preserve exact B-rep geometry for compatible CAD software, or STL for a triangulated mesh.
 
-- Requires camera permission and HTTPS or localhost.
-- Click **ACTIVATE HAND TRACKING** and grant camera permission.
-- Pinch thumb and index finger together over a solid to grab it, move your hand to reposition it, and release to drop it.
-- Camera frames are processed in the browser; this app does not upload or record camera footage.
-- The MediaPipe runtime and model are fetched from public CDNs, so hand tracking requires an internet connection.
-- Click **DISABLE HAND TRACKING** to stop the camera.
+All CAD calculations run in a Web Worker using Replicad/OpenCascade. The kernel is loaded on demand. Large models and complex edge operations may take longer, especially on lower-powered computers.
 
-Hand tracking is an experimental interaction mode, not a precision CAD input device. Use the transform gizmo or numeric fields for accurate placement.
+## Scope and limitations
 
-## Architecture
+This is an early parametric solid-modelling workbench, not yet a full replacement for FreeCAD or Onshape. The current sketcher uses dimension fields and fixed XY-plane profiles; interactive sketch drawing, geometric constraints, face/edge selection, feature parameter editing, assemblies/mates, lofts/revolves, surface modelling, and a full undo/redo stack remain future work. Fillet/chamfer operations apply to all eligible edges and may fail when the selected radius is too large for the geometry. Validate exported models before manufacturing use.
 
-- `index.html`: UI, Three.js renderer, controls, hand tracking, persistence and STL export
-- `src/scene-model.js`: pure scene data operations, dimensions and validation
-- `src/hand-gestures.js`: hand landmark gesture classification
-- `tests/`: Node's built-in test suite
+Hand tracking is an experimental navigation aid, not a precision CAD input device. Camera frames are processed in the browser and are not uploaded or recorded by this application. Camera access requires HTTPS or localhost.
+
+## AI roadmap
+
+AI is deliberately deferred until the CAD core is stable. Future possibilities include natural-language modelling assistance, feature-tree explanations, and parameter suggestions, with explicit user review before changing geometry.
 
 ## Tests
-
-Requires Node.js:
 
 ```bash
 npm test
 ```
 
-## Scope and CAD interoperability
-
-PROJECT HOLO is a mesh-based engineering workbench prototype, not a replacement for a parametric CAD kernel. It does not yet provide sketch constraints, feature history, assemblies with mates, B-rep solids, or manufacturing-grade tolerances. STL export is a triangle mesh exchange path: it preserves visible geometry but not editable parametric feature history. Use FreeCAD or Onshape for precision CAD edits and manufacturing validation.
+The tests cover scene-data validation, gesture classification, CAD feature validation, feature-history ordering, and CAD document serialization. They do not replace browser-level testing of the OpenCascade WebAssembly kernel.
