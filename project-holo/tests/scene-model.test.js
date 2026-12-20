@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   createObject,
   updateTransform,
+  getObjectDimensions,
   removeObject,
   serializeScene,
   deserializeScene
@@ -30,6 +31,19 @@ test("rejects invalid transform values", () => {
   assert.throws(() => updateTransform(object, "position", [1, 2]), /three numbers/);
 });
 
+test("calculates visible CAD dimensions from primitive type and scale", () => {
+  const cube = createObject("Cube", "box", 1);
+  assert.deepEqual(getObjectDimensions(cube), [1, 1, 1]);
+  cube.transform.scale = [2, 0.5, 3];
+  assert.deepEqual(getObjectDimensions(cube), [2, 0.5, 3]);
+  const torus = createObject("Torus", "torus", 2);
+  assert.deepEqual(getObjectDimensions(torus), [1.46, 1.46, 0.36]);
+});
+
+test("rejects dimension requests for unknown primitive types", () => {
+  assert.throws(() => getObjectDimensions({ type: "unknown", transform: { scale: [1, 1, 1] } }), /Cannot calculate dimensions/);
+});
+
 test("removes an object without mutating the original scene", () => {
   const scene = [createObject("Box", "box", 1), createObject("Sphere", "sphere", 2)];
   const next = removeObject(scene, scene[0].id);
@@ -51,7 +65,6 @@ test("rejects scenes with missing or invalid material colour", () => {
   const missing = createObject("Box", "box", 1);
   delete missing.material;
   assert.throws(() => deserializeScene(serializeScene([missing])), /valid scene/);
-
   const invalid = createObject("Box", "box", 1);
   invalid.material.color = "cyan-ish";
   assert.throws(() => deserializeScene(serializeScene([invalid])), /valid scene/);
